@@ -90,7 +90,7 @@ You can install Synora using official direct installers from the **[GitHub Relea
 
 ```
 1. Go to: https://github.com/OS3Infotech/Synora/releases
-2. Find the Latest Release (e.g. v1.0.0)
+2. Find the Latest Release (e.g. v1.0.1)
 3. Expand "Assets" at the bottom of the release notes
 4. Download the installer matching your OS below
 ```
