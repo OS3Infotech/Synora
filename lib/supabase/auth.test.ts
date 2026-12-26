@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { onReceiveAuthUrl, parseAuthCallbackParams } from './auth'
+import { onReceiveAuthUrl, parseAuthCallbackParams, signOut } from './auth'
+import NoraViewModule from '@/modules/nora-view'
 import { supabaseAuth } from './client'
 
 describe('parseAuthCallbackParams', () => {
@@ -85,5 +86,25 @@ describe('onReceiveAuthUrl', () => {
 
     expect(thrownError).not.toBeNull()
     expect(thrownError?.message).toBe('Authentication cancelled')
+  })
+})
+
+describe('signOut', () => {
+  it('leaves the site logins of every profile alone', async () => {
+    const view = NoraViewModule as unknown as { clearProfileData?: unknown }
+    const originalClear = view.clearProfileData
+    const originalSignOut = supabaseAuth.signOut
+    const clearProfileData = mock(async () => {})
+    const supabaseSignOut = mock(async () => ({ error: null }))
+    view.clearProfileData = clearProfileData
+    supabaseAuth.signOut = supabaseSignOut as any
+    try {
+      await signOut()
+      expect(supabaseSignOut).toHaveBeenCalledWith({ scope: 'local' })
+      expect(clearProfileData).not.toHaveBeenCalled()
+    } finally {
+      view.clearProfileData = originalClear
+      supabaseAuth.signOut = originalSignOut
+    }
   })
 })
