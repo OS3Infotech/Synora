@@ -8,9 +8,13 @@ import React from 'react'
 // so a test file must import it before it (dynamically) imports the component under test.
 
 // Flow-typed react-native internals that bun cannot parse, reached through icon and
-// gesture libraries in the graph.
-mock.module('react-native/Libraries/Utilities/codegenNativeComponent', () => ({ default: () => null }))
-mock.module('react-native/Libraries/Image/resolveAssetSource', () => ({ default: (source: unknown) => source }))
+// gesture libraries in the graph. Compiled libraries `require` them, and find the default
+// export only when the module says it is an ES one.
+mock.module('react-native/Libraries/Utilities/codegenNativeComponent', () => ({ __esModule: true, default: () => null }))
+mock.module('react-native/Libraries/Image/resolveAssetSource', () => ({
+  __esModule: true,
+  default: (source: unknown) => source,
+}))
 
 mock.module('@react-native-vector-icons/material-icons', () => ({ default: () => null }))
 mock.module('@react-native-vector-icons/ant-design', () => ({ default: () => null }))
