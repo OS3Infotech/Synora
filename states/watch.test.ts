@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { inheritedInterval, notifyChoice, timelineIntervals, watch$ } from './watch'
+import { inheritedInterval, notifyChoice, timelineIntervals, timelineProfileKeys, watch$ } from './watch'
+import { SOCIAL_FEED_TIMELINE_ID } from '@/lib/feed-tab'
 import { watchIntervalMinutes } from '@/lib/watch'
 
 const reset = () => {
@@ -63,5 +64,28 @@ describe('source setting inheritance', () => {
     expect(notifyChoice({ timelineId })).toEqual({ notify: false, from: 'feed' })
     expect(inheritedInterval({ timelineId })).toEqual({ minutes: 60, timeline: undefined })
     expect(watchIntervalMinutes({ timelineId }, 60, timelineIntervals())).toBe(60)
+  })
+})
+
+describe('what a feed counts and marks as read', () => {
+  beforeEach(reset)
+  afterEach(reset)
+
+  test('is what it shows', () => {
+    watch$.profiles.set([
+      { key: 'x:a', site: 'x', handle: 'a', addedAt: 1 },
+      { key: 'rss:b', site: 'rss', handle: 'b', addedAt: 1 },
+      { key: 'instagram:c', site: 'instagram', handle: 'c', addedAt: 1 },
+    ])
+    const timelineId = watch$.createTimeline('Mine', ['x:a'])
+    expect(timelineProfileKeys(timelineId)).toEqual(['x:a'])
+    expect(timelineProfileKeys(SOCIAL_FEED_TIMELINE_ID)).toEqual(['x:a', 'instagram:c'])
+    expect(timelineProfileKeys()).toEqual(['rss:b'])
+
+    watch$.markFeedSeen()
+    const seen = () => watch$.profiles.peek().filter((profile) => profile.seenAt).map((profile) => profile.key)
+    expect(seen()).toEqual(['rss:b'])
+    watch$.markFeedSeen(SOCIAL_FEED_TIMELINE_ID)
+    expect(seen()).toEqual(['x:a', 'rss:b', 'instagram:c'])
   })
 })
