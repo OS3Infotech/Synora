@@ -6,6 +6,7 @@ import icon from '../../resources/icon.png?asset'
 import { mainWindow as appWindow, setMainWindow } from './lib/main-window'
 import { APP_WINDOW_ARGUMENT } from './lib/trusted-sender'
 import { createExternalLinkOpener } from './lib/external-link'
+import { attachGoogleIdentity } from './lib/google-identity'
 import { bindDeeplink } from './lib/deeplink'
 import { genDesktopFile } from './lib/linux'
 import { checkForUpdate } from './lib/auto-update'
@@ -22,6 +23,8 @@ import { attachGuestNotifications } from './lib/notifications'
 import { exportApplication } from './lib/xdg-activation'
 import { isWatchPage, registerWatchMediaScheme, setupWatch } from './lib/watch'
 
+// What this app is, by its own name, read before it is replaced below.
+const ownUserAgent = app.userAgentFallback
 app.userAgentFallback = getUserAgent(process.platform, true)
 
 const openExternalFromPage = createExternalLinkOpener({
@@ -248,6 +251,7 @@ function createWindow(): void {
     attachGuestNotifications(wc, mainWindow, (id) => uiClient.activateNotificationTab(id))
     attachWebRtcProtection(wc)
     attachDownloadHandler(wc.session)
+    attachGoogleIdentity(wc.session, ownUserAgent)
     // clipboard-sanitized-write backs navigator.clipboard.writeText(), used by
     // in-page "Copy" buttons. Clipboard reads stay denied.
     const allowedPermissions = new Set(['notifications', 'clipboard-sanitized-write'])
