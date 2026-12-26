@@ -1,5 +1,5 @@
 import { openDownloadWindow } from 'main/lib/download-window.js'
-import { mainWindow } from '../lib/main-window.js'
+import { isFromMainWindow, mainWindow } from '../lib/main-window.js'
 import { MAIN_CHANNEL } from './constants.js'
 import { ipcMain, session, shell } from 'electron'
 import { setLinkHandlingSettings } from '../lib/link-handling.js'
@@ -166,15 +166,15 @@ export type MainInterface = typeof interfaces
 type MainInterfaceKey = keyof MainInterface
 
 function setupChannel() {
-  ipcMain.handle(MAIN_CHANNEL, (_, name: string, ...args) => {
-    if (!name.includes('Auth')) {
-      console.log(MAIN_CHANNEL, name, JSON.stringify(args).slice(0, 100))
-    } else {
-      console.log(MAIN_CHANNEL, name)
+  ipcMain.handle(MAIN_CHANNEL, (event, name: string, ...args) => {
+    if (!isFromMainWindow(event)) {
+      throw new Error('not allowed')
     }
-    const fn = interfaces[name as MainInterfaceKey]
+    // Only the name: the arguments can hold cookies and sign-in links.
+    console.log(MAIN_CHANNEL, name)
+    const fn = Object.hasOwn(interfaces, name) ? interfaces[name as MainInterfaceKey] : undefined
     if (!fn) {
-      console.error(`${fn} unimplemented`)
+      console.error(`${name} unimplemented`)
       return
     }
     // @ts-expect-error ??

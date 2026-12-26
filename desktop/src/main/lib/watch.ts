@@ -10,6 +10,7 @@ import {
   WATCH_PAGE_SCRIPT_CHANNEL,
   WATCH_SQLITE_CHANNEL,
 } from '../ipc/constants.js'
+import { isFromMainWindow } from './main-window.js'
 
 /**
  * What the feed of watched profiles needs of the main process on desktop: a database for the
@@ -24,9 +25,6 @@ const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000
 
 const isSafeName = (name: unknown): name is string =>
   typeof name === 'string' && /^[A-Za-z0-9_.-]+$/.test(name) && !name.startsWith('.')
-
-// Only Nora's own window reaches these; a page in a tab or the hidden webview does not.
-const fromOwnWindow = (sender: Electron.WebContents) => sender.getType() === 'window'
 
 // --- posts ------------------------------------------------------------------
 
@@ -241,6 +239,8 @@ export const registerWatchMediaScheme = () => {
   ])
 }
 
+// Only the app's own window reaches the posts and the kept files; a page in a tab, a popup or the
+// hidden webview does not.
 export const setupWatch = () => {
   protocol.handle(WATCH_MEDIA_SCHEME, (request) => {
     const name = decodeURIComponent(new URL(request.url).pathname.slice(1))
@@ -248,7 +248,7 @@ export const setupWatch = () => {
   })
 
   ipcMain.on(WATCH_SQLITE_CHANNEL, (event, name: string, op: SqliteOp, source: string, params?: SQLInputValue[]) => {
-    if (!fromOwnWindow(event.sender) || !isSafeName(name)) {
+    if (!isFromMainWindow(event) || !isSafeName(name)) {
       event.returnValue = { error: 'not allowed' }
       return
     }
@@ -260,7 +260,7 @@ export const setupWatch = () => {
   })
 
   ipcMain.on(WATCH_MEDIA_FILES_CHANNEL, (event, op: MediaFilesOp, name?: string) => {
-    if (!fromOwnWindow(event.sender)) {
+    if (!isFromMainWindow(event)) {
       event.returnValue = { error: 'not allowed' }
       return
     }

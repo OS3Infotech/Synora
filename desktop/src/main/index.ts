@@ -1,9 +1,11 @@
-import { app, shell, BrowserWindow, screen, session, Menu, clipboard } from 'electron'
+import { app, shell, BrowserWindow, dialog, screen, session, Menu, clipboard } from 'electron'
 import { attachDownloadHandler } from './lib/download'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { setMainWindow } from './lib/main-window'
+import { mainWindow as appWindow, setMainWindow } from './lib/main-window'
+import { APP_WINDOW_ARGUMENT } from './lib/trusted-sender'
+import { createExternalLinkOpener } from './lib/external-link'
 import { bindDeeplink } from './lib/deeplink'
 import { genDesktopFile } from './lib/linux'
 import { checkForUpdate } from './lib/auto-update'
@@ -21,6 +23,23 @@ import { exportApplication } from './lib/xdg-activation'
 import { isWatchPage, registerWatchMediaScheme, setupWatch } from './lib/watch'
 
 app.userAgentFallback = getUserAgent(process.platform, true)
+
+const openExternalFromPage = createExternalLinkOpener({
+  open: (url) => shell.openExternal(url),
+  confirm: async (question) => {
+    const { response } = await dialog.showMessageBox(appWindow, {
+      type: 'question',
+      buttons: ['Open', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+      ...question,
+    })
+    return response === 0
+  },
+})
+
+const reportOpenError = (error: unknown) => console.error('[nora] failed to open an external link', error)
 
 if (
   process.env.DISABLE_GPU === '1' ||
@@ -159,6 +178,7 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
       webviewTag: true,
+      additionalArguments: [APP_WINDOW_ARGUMENT],
     },
   })
   setMainWindow(mainWindow)
@@ -277,7 +297,7 @@ function createWindow(): void {
       }
 
       if (shouldOpenInSystemBrowser(url, details.referrer.url || wc.getURL())) {
-        shell.openExternal(url)
+        void openExternalFromPage(url, wc.getURL()).catch(reportOpenError)
       } else if (isHttpUrl(url)) {
         uiClient.openTab(url, wc.id)
       }
@@ -294,7 +314,7 @@ function createWindow(): void {
         return
       }
       event.preventDefault()
-      shell.openExternal(url)
+      void openExternalFromPage(url, wc.getURL()).catch(reportOpenError)
     })
   })
 }
@@ -316,6 +336,10 @@ app.whenReady().then(() => {
   setupWatch()
 
   attachDownloadHandler(session.defaultSession)
+  // The download window shares this session with the app's own window, and gets no permissions.
+  session.defaultSession.setPermissionRequestHandler((wc, _permission, callback) => {
+    callback(!!appWindow && !appWindow.isDestroyed() && wc === appWindow.webContents)
+  })
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
