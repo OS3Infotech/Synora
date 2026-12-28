@@ -237,7 +237,8 @@ legend { padding: 0 0 8px; font-weight: 550; }
   .rail h2 { display: none; }
   .rail ul { display: flex; gap: 4px; }
   .rail li button, .rail-foot { width: max-content; max-width: 180px; }
-  .rail-foot { order: 1; }
+  /* The sources scroll sideways under it, so it can always be reached. */
+  .rail-foot { position: sticky; inset-inline-end: -16px; order: 1; margin: 0 -16px 0 auto; padding: 0 16px; border-radius: 0; background: var(--ground); }
   .thumb { width: 104px; height: 72px; }
 }
 

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Synora",
   "description": "Follow your sources in one feed, and open your sites side by side in one click.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minimum_chrome_version": "123",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
   "action": {
@@ -12,7 +12,7 @@
   "background": { "service_worker": "worker.js", "type": "module" },
   "side_panel": { "default_path": "sidepanel.html" },
   "commands": {
-    "_execute_action": { "suggested_key": { "default": "Alt+Shift+P" } },
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+Y" } },
     "open-home": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Go to the Synora home tab" }
   },
   "permissions": ["alarms", "sidePanel", "storage"],

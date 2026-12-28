@@ -414,7 +414,7 @@ if (run) {
     await page.goto('https://one.synora.test/')
     await page.bringToFront()
     await page.click('h1')
-    await $`xdotool key --clearmodifiers alt+shift+p`.quiet().nothrow()
+    await $`xdotool key --clearmodifiers alt+shift+y`.quiet().nothrow()
     const isPanel = (target: Target) => target.url().endsWith('/sidepanel.html')
     let how = 'with its keys'
     let target = await browser.waitForTarget(isPanel, { timeout: 5000 }).catch(() => undefined)

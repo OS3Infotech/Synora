@@ -49,6 +49,9 @@ export function look(): Look {
     if (!shown(el)) continue
     controls++
     const box = el.getBoundingClientRect()
+    // What is in a row that scrolls sideways can be reached there.
+    const scrolls = el.parentElement?.closest('.rail') && getComputedStyle(el.closest('.rail')!).overflowX === 'auto' && !el.matches('.rail-foot')
+    if (scrolls) continue
     if (box.left < -1 || box.right > innerWidth + 1) faults.push(`${name(el)} is partly off the page`)
     const [x, y] = [box.left + box.width / 2, box.top + box.height / 2]
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue
