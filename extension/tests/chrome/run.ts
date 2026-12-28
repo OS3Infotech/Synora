@@ -374,7 +374,7 @@ if (run) {
       windows.slice(index + 1).some((b) => Math.min(a.left! + a.width!, b.left! + b.width!) - Math.max(a.left!, b.left!) > 40 && Math.min(a.top! + a.height!, b.top! + b.height!) - Math.max(a.top!, b.top!) > 40),
     )
     expect(!covered, `They cover each other: ${told}`)
-    const size = await home.evaluate(() => screen.availWidth * screen.availHeight)
+    const size = await home.evaluate(() => window.screen.availWidth * window.screen.availHeight)
     const share = windows.reduce((sum, { width, height }) => sum + width! * height!, 0) / size
     expect(share > 0.9, `They fill ${Math.round(share * 100)}% of the screen: ${told}`)
     await home.bringToFront()
