@@ -35,6 +35,7 @@ scope.fetch = async (url: string) => (url in web ? new Response(web[url]) : new 
 
 let home: typeof import('../src/ui/home')
 let panel: typeof import('../src/ui/sidepanel')
+let ask: typeof import('../src/shared/messages').ask
 let store: typeof import('../src/shared/store')
 let root: HTMLElement
 
@@ -71,6 +72,7 @@ beforeAll(async () => {
   home = await import('../src/ui/home')
   panel = await import('../src/ui/sidepanel')
   store = await import('../src/shared/store')
+  ask = (await import('../src/shared/messages')).ask
 })
 
 const { render } = await import('preact')
@@ -172,6 +174,45 @@ describe('the feed', () => {
     expect(fake.main.tabs.length).toBe(before)
     await until(() => fake.badge.text === '')
     await fake.chrome.tabs.remove(post.id)
+  })
+
+  test('the digest is above the feed, opens its posts, and stays folded for the day', async () => {
+    web['https://blog.example/feed.xml'] = rss(...[2, 3, 4].map((id) => item(`${id}`, id === 2 ? 'Fresh one' : id === 3 ? 'Fresh two' : 'Fresh three', Date.now() - id * 1000)))
+    web['https://feeds.other.example/x'] = rss(`<item><guid>o1</guid><title>Fresh three, seen elsewhere</title><link>https://blog.example/4?utm_source=x</link><pubDate>${new Date().toUTCString()}</pubDate></item>`)
+    await store.updateState('status', (status) => Object.fromEntries(Object.entries(status).map(([key, value]) => [key, { ...value, lastCheckedAt: 1 }])))
+    fake.events.alarm.fire({ name: 'check-feeds' })
+    await showHome()
+    await says('Top 4 since yesterday')
+    const rows = () => [...root.querySelectorAll('.digest li')].map((el) => el.textContent!)
+    // Two sources link to it, so it is first, and both are one click away.
+    await until(() => rows()[0]?.startsWith('Fresh three'))
+    expect(rows()[0]).toContain('also from')
+    expect(root.querySelectorAll('.digest li')[0].querySelectorAll('a')).toHaveLength(2)
+
+    const link = [...root.querySelectorAll<HTMLElement>('.digest-link')].find((el) => el.textContent === 'Fresh two')!
+    link.click()
+    const tab = await until(() => fake.main.tabs.find(({ url }) => url === 'https://blog.example/3'))
+    await fake.chrome.tabs.remove(tab.id)
+
+    await press('Hide for today')
+    await until(() => root.querySelector('#digest-list')!.hasAttribute('hidden'))
+    render(null, root)
+    await showHome()
+    await until(() => root.querySelector('#digest-list')!.hasAttribute('hidden'))
+    await store.updateState('settings', (settings) => ({ ...settings, digestFolded: '2020-01-01' }))
+    await until(() => !root.querySelector('#digest-list')!.hasAttribute('hidden'))
+    // Turned off in the settings, it is gone, and it is not in the way for the tests below.
+    await store.updateState('settings', (settings) => ({ ...settings, digest: false }))
+    await until(() => !root.querySelector('.digest'))
+    await ask('read', {})
+  })
+
+  test('a post without a date keeps the time it was first seen', async () => {
+    const { mergePosts, listPosts } = await import('../src/shared/posts-db')
+    const undated = (at: number) => ({ id: 'u', site: 'rss' as const, handle: 'u', url: 'https://u.example/1', text: 'No date', createdAtMs: at, undated: true })
+    await mergePosts('u', [undated(1000)], { now: 1000, initial: true, max: 100 })
+    await mergePosts('u', [undated(9000)], { now: 9000, initial: false, max: 100 })
+    expect((await listPosts(['u']))[0].createdAtMs).toBe(1000)
   })
 
   test('without Split View posts share one reading tab', async () => {

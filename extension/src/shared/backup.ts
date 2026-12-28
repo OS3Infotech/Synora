@@ -152,7 +152,7 @@ export function mergeImport(state: Pick<State, 'sources' | 'sites' | 'workspaces
 }
 
 export function makeBackup({ sources, sites, workspaces, settings }: State): string {
-  const { askedTabGroups: _own, ...kept } = { ...DEFAULT_SETTINGS, ...settings }
+  const { askedTabGroups: _own, digestFolded: _folded, ...kept } = { ...DEFAULT_SETTINGS, ...settings }
   return JSON.stringify(
     {
       kind: BACKUP_KIND,

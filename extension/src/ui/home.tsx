@@ -10,6 +10,7 @@ import { postsChanged, updateState } from '../shared/store'
 import type { Source, StoredPost } from '../shared/types'
 import { openSite, PROBLEMS, type Here } from './actions'
 import { CommandBar } from './command-bar'
+import { Digest } from './digest'
 import { matchesPost, wordsOf } from './find'
 import { useData, type Data } from './hooks'
 import { Icon, IconButton, Notice, plural, SiteMark, type NoticeContent } from './parts'
@@ -242,6 +243,8 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
 
         <WorkspaceShelf state={state} openTabs={openTabs} here={here} show={setNotice} />
         <SiteShelf state={state} openTabs={openTabs} here={here} show={setNotice} besideTabId={here.tabId === undefined ? undefined : async () => here.tabId} besideLabel="beside Synora" />
+
+        {settings.digest && current.kind === 'all' && !query && <Digest posts={posts} byKey={byKey} state={state} onOpen={(post) => void open(post)} />}
 
         <section class="feed" aria-labelledby="feed-title">
           <header class="feed-head">

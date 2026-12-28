@@ -112,7 +112,8 @@ function clean(result: WatchFetchResult, base: string, startedAt: number): Watch
       const url = safeUrl(post.url, base)
       if (!url) return []
       // The parser gives a post without a date the time of the check. They keep the order of the feed.
-      const createdAtMs = post.createdAtMs >= startedAt ? startedAt - undated++ : post.createdAtMs
+      const hasDate = post.createdAtMs < startedAt || post.createdAtMs > Date.now()
+      const createdAtMs = hasDate ? post.createdAtMs : startedAt - undated++
       const quoteUrl = post.quote && safeUrl(post.quote.url, base)
       return [
         {
@@ -124,6 +125,8 @@ function clean(result: WatchFetchResult, base: string, startedAt: number): Watch
           media: cleanMedia(post.media, base),
           quote: post.quote && quoteUrl ? { ...post.quote, url: quoteUrl, media: cleanMedia(post.quote.media, base) } : undefined,
           createdAtMs,
+          // Told either way: a date can come later.
+          undated: hasDate ? undefined : true,
         },
       ]
     }),

@@ -136,6 +136,18 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .sites li:hover .icon-button, .sites .icon-button:focus-visible, .sites li:has(.site:disabled) .icon-button { opacity: 1; }
 .shelf > .chips { margin-top: 10px; }
 
+/* The daily digest: headlines only, numbered because they are in order */
+.digest > header { display: flex; align-items: center; justify-content: space-between; }
+.digest h2 { font-size: 16px; font-weight: 650; letter-spacing: -0.005em; }
+.digest ol { margin-top: 8px; padding: 4px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); counter-reset: digest; }
+.digest li { position: relative; display: flex; flex-direction: column; padding: 9px 0 9px 32px; counter-increment: digest; }
+.digest li + li { border-top: 1px solid var(--line); }
+.digest li::before { content: counter(digest); position: absolute; inset: 9px auto auto 0; width: 20px; text-align: end; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--mint); }
+.digest-link { font-weight: 600; text-decoration: none; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.digest-link:hover { color: var(--mint); }
+.digest li[data-read] .digest-link { font-weight: 450; color: var(--quiet); }
+.digest .quiet { font-size: 13px; }
+
 /* Feed */
 .feed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .feed > .notice { margin-top: 12px; }

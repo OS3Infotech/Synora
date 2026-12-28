@@ -95,6 +95,9 @@ export function Settings({ settings, onClose }: { settings: SettingsState; onClo
             ))}
           </select>
         </label>
+        <Toggle checked={settings.digest} onChange={(digest) => void set({ digest })} title="Show the daily digest above the feed">
+          Up to 10 posts since yesterday. Stories that several of your sources have come first, then the newest from each source.
+        </Toggle>
         <label class="field">
           <span>Open posts</span>
           <select value={settings.openPosts} onChange={(event) => void set({ openPosts: event.currentTarget.value as OpenPosts })}>

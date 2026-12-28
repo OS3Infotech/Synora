@@ -36,6 +36,8 @@ export interface StoredPost extends WatchPost {
   /** The key of the source it came from. */
   source: string
   read?: boolean
+  /** Its site gave no date, so its time is when Synora first saw it. */
+  undated?: boolean
 }
 
 /** A site or profile that opens in one click. */
@@ -63,6 +65,9 @@ export interface Settings {
   openPosts: OpenPosts
   notify: boolean
   siteIcons: boolean
+  digest: boolean
+  /** The day whose digest was folded away; the next day's shows again. */
+  digestFolded: string
   /** Whether Synora has already asked once to name and fold tab groups. */
   askedTabGroups: boolean
 }
@@ -73,6 +78,8 @@ export const DEFAULT_SETTINGS: Settings = {
   openPosts: 'beside',
   notify: false,
   siteIcons: false,
+  digest: true,
+  digestFolded: '',
   askedTabGroups: false,
 }
 

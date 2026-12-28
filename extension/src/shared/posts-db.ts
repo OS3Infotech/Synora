@@ -1,5 +1,5 @@
 /** Posts, in IndexedDB. A post is kept once for each source that has it; saved posts are kept apart, for good. */
-import { mergeWatchPosts } from '@/lib/watch/posts'
+import { mergeWatchPosts, postKey } from '@/lib/watch/posts'
 import type { WatchFetchResult } from '@/lib/watch/types'
 import type { StoredPost } from './types'
 
@@ -61,7 +61,13 @@ export const mergePosts = (
   run('readwrite', async (tx) => {
     const store = tx.objectStore(POSTS)
     const existing = (await ofSource(tx, source)).sort((a, b) => b.createdAtMs - a.createdAtMs)
-    const { posts, fresh } = mergeWatchPosts(existing, fetched, options)
+    // Without a date, a post has the time of the check. It keeps the first one, or it would be new for ever.
+    const firstTimes = new Map(existing.map((post) => [post.key, post.createdAtMs]))
+    const timed = fetched.map((post) => {
+      const first = (post as Partial<StoredPost>).undated ? firstTimes.get(postKey(post)) : undefined
+      return first === undefined ? post : { ...post, createdAtMs: first }
+    })
+    const { posts, fresh } = mergeWatchPosts(existing, timed, options)
     const kept = new Set(posts.map((post) => post.key))
     for (const post of existing) if (!kept.has(post.key)) store.delete([source, post.key])
     for (const post of posts) store.put({ ...post, source })

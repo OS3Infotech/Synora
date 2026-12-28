@@ -12,8 +12,11 @@ Needs Chrome 123 or newer. Split View needs Chrome 155; older versions get tiled
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the unzipped folder, or `dist/`.
 
-Keep the folder: Chrome reads the extension from it. After a new build, press the reload arrow on
-Synora's card.
+Keep the folder: Chrome reads the extension from it.
+
+For a new version, put its files into **the same folder**, over the old ones, and press the reload arrow
+on Synora's card. Chrome tells an unpacked extension by its folder: one loaded from another folder
+starts empty. **Settings > Save a backup** moves sources, sites and workspaces between the two.
 
 ## Build it
 
@@ -38,6 +41,7 @@ browser: load the extension in Chrome before a release.
 | --- | --- |
 | What a pasted link is | `src/shared/links.ts` |
 | Reading feeds, with the parsers of `lib/watch/sites` | `src/feed/fetch.ts` |
+| What the daily digest picks | `src/shared/digest.ts` |
 | Checks, badge, notifications | `src/feed/check.ts` |
 | Opening sites, posts and workspaces | `src/workspace/open.ts` |
 | Settings, sources and sites (`chrome.storage`) | `src/shared/store.ts` |
