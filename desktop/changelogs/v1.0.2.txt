@@ -1,0 +1,7 @@
+- Security improvements. We recommend that everyone updates
+- Synora now asks before a web page opens another app, such as your mail app
+- ChatGPT, Claude, Gemini, Hugging Face and YouTube tiles open their own sites
+- Fixed a crash when pasting a profile link into Add Sources
+- Your timelines show posts from social sources again, and unread counts match what each feed shows
+- Signing out of Synora keeps you signed in to the sites in your profiles
+- Synora now identifies itself to Google's sign-in pages. If Google declines a sign-in inside Synora, sign in to that site another way

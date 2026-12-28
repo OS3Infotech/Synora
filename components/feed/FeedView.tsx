@@ -42,7 +42,7 @@ import { confirmDestructiveAction } from '@/lib/confirm'
 import { useTwColor } from '@/lib/theme'
 import { share } from '@/lib/share'
 import { ensurePostMedia, keptMediaUri, mediaSaveFailedMessage, saveWatchPostMedia, savesToDownloads, showMediaSavedToast, watchMedia$ } from '@/lib/watch-media'
-import { feedTabActions, feedTabUrl, getFeedTimelineId, isFeedTabUrl, SOCIAL_FEED_TIMELINE_ID, SOCIAL_FEED_SITES } from '@/lib/feed-tab'
+import { feedTabActions, feedTabUrl, getFeedTimelineId, isFeedTabUrl, SOCIAL_FEED_TIMELINE_ID, feedProfiles } from '@/lib/feed-tab'
 import { openFeedTab } from '@/lib/page'
 
 // Enough chips to reach the sources most likely wanted; the rest are found in the list of them all.
@@ -542,7 +542,9 @@ export const FeedView: React.FC<{
     }
   }, [])
 
-  const shownTimelineId = timeline?.id
+  // The Social Feed is no timeline of its own, but has its own posts to count and mark read.
+  const isSocialFeed = timelineId === SOCIAL_FEED_TIMELINE_ID
+  const shownTimelineId = isSocialFeed ? timelineId : timeline?.id
   const picked = useValue(ui$.feedSelection)
 
   // A source picked from the list of them all, for this tab.
@@ -597,11 +599,8 @@ export const FeedView: React.FC<{
 
   // Not memoized: the store changes its arrays in place, so they keep their identity across changes.
   // Social Feed isolates social-platform profiles; the main Feed isolates AI communities & research.
-  const isSocialFeed = timelineId === SOCIAL_FEED_TIMELINE_ID
-  const baseProfiles = timeline ? allProfiles.filter((profile) => profile.timelineId === timeline.id) : allProfiles
-  const profiles = isSocialFeed
-    ? allProfiles.filter((p) => SOCIAL_FEED_SITES.has(p.site))
-    : baseProfiles.filter((p) => !SOCIAL_FEED_SITES.has(p.site))
+  // A timeline shows whatever was put in it.
+  const profiles = feedProfiles(allProfiles, timelineId, timeline?.id)
   const profileByKey = new Map(allProfiles.map((profile) => [profile.key, profile]))
   const availableSites = useMemo(
     () => [...new Set(profiles.map((p) => p.site))].sort((a, b) => watchSiteLabels[a].localeCompare(watchSiteLabels[b])),

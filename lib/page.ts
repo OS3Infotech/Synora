@@ -27,6 +27,11 @@ export const homeUrls: Record<string, string> = {
   substack: 'https://substack.com',
   wordpress: 'https://wordpress.com',
   stayingahead: 'https://stayingahead.ai/daily-ai-updates',
+  chatgpt: 'https://chatgpt.com',
+  claude: 'https://claude.ai',
+  gemini: 'https://gemini.google.com',
+  huggingface: 'https://huggingface.co',
+  youtube: 'https://www.youtube.com',
 }
 
 export function getHomeUrl(home: string) {

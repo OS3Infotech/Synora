@@ -2,6 +2,7 @@ import { batch, observable, type Observable } from '@legendapp/state'
 import { syncObservable } from '@legendapp/state/sync'
 import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
 import { genId } from '@/lib/utils'
+import { feedProfiles } from '@/lib/feed-tab'
 import { deleteProfilePosts, getUnreadPostKeys, importWatchPosts, trimWatchPosts, watchPostsVersion$ } from '@/lib/watch-db'
 import {
   DEFAULT_POSTS_PER_SOURCE,
@@ -282,12 +283,9 @@ export const isMediaOnly = (timelineId?: string) => {
   return timeline ? Boolean(timeline.mediaOnly) : watch$.feedMediaOnly.get()
 }
 
-/** The profiles a timeline shows, in the order they were watched; every profile for the whole feed. */
-export const timelineProfileKeys = (timelineId?: string) => {
-  const timeline = getTimeline(timelineId)
-  const profiles = watch$.profiles.get()
-  return (timeline ? profiles.filter((profile) => profile.timelineId === timeline.id) : profiles).map((profile) => profile.key)
-}
+/** The profiles a feed tab shows, in the order they were watched: a timeline's, the Social Feed's, or the whole feed's. */
+export const timelineProfileKeys = (timelineId?: string) =>
+  feedProfiles(watch$.profiles.get(), timelineId, getTimeline(timelineId)?.id).map((profile) => profile.key)
 
 export const unreadKeys = (timelineId?: string) => {
   // Counted again when the posts change, not only the profiles.

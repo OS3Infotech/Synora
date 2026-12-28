@@ -1,11 +1,24 @@
 import path from 'path'
-import fs from 'fs/promises'
-import { app, BrowserWindow, ipcMain, IpcMainEvent, session, WebPreferences } from 'electron'
+import { app, BrowserWindow, session, type WebPreferences } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import contentJs from '@/assets/scripts/main.bjs?raw'
 import { attachWebRtcProtection } from './webrtc.js'
 import { uiClient } from 'main/ipc/ui'
 import { normalizeDownloadUrl } from '@/content/download'
+import { isHttpUrl } from './link-handling'
+import { safeVideoName, writeNewFile } from './safe-download'
+
+// The sites whose page finds its own video, and says where it is or hands it over.
+const PAGE_HOSTS = new Set(['m.facebook.com', 'www.facebook.com', 'www.instagram.com', 'www.tiktok.com'])
+
+const isPageUrl = (url: unknown): url is string => {
+  try {
+    const { protocol, host } = new URL(String(url))
+    return protocol === 'https:' && PAGE_HOSTS.has(host)
+  } catch {
+    return false
+  }
+}
 
 async function handleProtocolRequest(req: Request, callback: (url: string) => void): Promise<Response> {
   const url = req.url
@@ -44,11 +57,11 @@ export async function openDownloadWindow(url: string) {
   url = normalizeDownloadUrl(url)
   let win: BrowserWindow | undefined
   const webPreferences: WebPreferences = {
-    sandbox: false,
+    sandbox: true,
   }
 
-  const download = (videoUrl: string) => {
-    if (win && videoUrl) {
+  const download = (videoUrl: unknown) => {
+    if (win && typeof videoUrl === 'string' && isHttpUrl(videoUrl)) {
       ses.downloadURL(videoUrl)
       win.close()
       win = undefined
@@ -62,6 +75,8 @@ export async function openDownloadWindow(url: string) {
     case 'www.instagram.com':
     case 'www.tiktok.com':
       webPreferences.preload = path.join(__dirname, '../preload/index.js')
+      // The preload needs modules a sandboxed one cannot load.
+      webPreferences.sandbox = false
       break
     case 'x.com':
       const ses = session.defaultSession
@@ -80,14 +95,14 @@ export async function openDownloadWindow(url: string) {
     webPreferences,
   })
 
-  attachWebRtcProtection(win.webContents)
+  const { webContents } = win
+  attachWebRtcProtection(webContents)
+  webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.loadURL(url)
   const ses = session.defaultSession
 
-  const saveFile = async (content: string, fileName?: string) => {
-    const name = fileName || 'download'
-    const outputPath = path.join(app.getPath('downloads'), name)
-    await fs.writeFile(outputPath, Buffer.from(content, 'base64'))
+  const saveFile = async (content: string, fileName: unknown) => {
+    const outputPath = await writeNewFile(app.getPath('downloads'), safeVideoName(fileName), Buffer.from(content, 'base64'))
     uiClient.showDownloadToast(`Download finished: ${outputPath}`, outputPath)
     if (win) {
       win.close()
@@ -95,21 +110,23 @@ export async function openDownloadWindow(url: string) {
     }
   }
 
-  const onMessage = (e: IpcMainEvent, payload: { type: string; data: any }) => {
+  const onMessage = (payload: { type?: unknown; data?: any } | undefined) => {
     if (is.dev) {
-      console.log('onMessage', payload)
+      console.log('onMessage', payload?.type)
     }
-    const { type, data } = payload
-    switch (type) {
+    const data = payload?.data
+    switch (payload?.type) {
       case 'download':
-        download(data.url)
+        download(data?.url)
         break
       case 'save-file':
+        if (typeof data?.content !== 'string') break
         void saveFile(data.content, data.fileName).catch(() => {
           uiClient.showToast('Download failed')
         })
         break
       case 'redirect':
+        if (!isPageUrl(data?.url)) break
         void win?.loadURL(data.url).then(() => {
           win?.webContents.executeJavaScript(contentJs)
           win?.webContents.executeJavaScript('window.Nora.getVideoUrl()')
@@ -118,24 +135,22 @@ export async function openDownloadWindow(url: string) {
     }
   }
 
-  switch (host) {
-    case 'm.facebook.com':
-    case 'www.facebook.com':
-    case 'www.instagram.com':
-    case 'www.tiktok.com':
-      ipcMain.addListener('channel:content', onMessage)
-      win.webContents.executeJavaScript(contentJs)
-      win.webContents.executeJavaScript('window.Nora.getVideoUrl()')
-      break
-    case 'x.com':
-      break
+  if (PAGE_HOSTS.has(host)) {
+    // Listen on this window itself, so that no page in a tab can answer for it.
+    webContents.on('ipc-message', (event, channel, payload) => {
+      if (channel !== 'channel:content' || !win || win.isDestroyed()) return
+      if (!event.senderFrame || event.senderFrame !== webContents.mainFrame || !isPageUrl(event.senderFrame.url)) return
+      onMessage(payload)
+    })
+    webContents.executeJavaScript(contentJs)
+    webContents.executeJavaScript('window.Nora.getVideoUrl()')
   }
 
   if (is.dev) {
-    win.webContents.openDevTools()
+    webContents.openDevTools()
   }
 
   win.on('closed', () => {
-    ipcMain.removeListener('channel:content', onMessage)
+    win = undefined
   })
 }

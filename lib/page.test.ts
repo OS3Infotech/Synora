@@ -36,6 +36,14 @@ describe('getHomeUrl', () => {
     expect(getHomeUrl('stayingahead')).toBe('https://stayingahead.ai/daily-ai-updates')
   })
 
+  it('opens each AI and video tile on its own site', () => {
+    expect(getHomeUrl('chatgpt')).toBe('https://chatgpt.com')
+    expect(getHomeUrl('claude')).toBe('https://claude.ai')
+    expect(getHomeUrl('gemini')).toBe('https://gemini.google.com')
+    expect(getHomeUrl('huggingface')).toBe('https://huggingface.co')
+    expect(getHomeUrl('youtube')).toBe('https://www.youtube.com')
+  })
+
   it('routes rss to the feed tab', () => {
     expect(getHomeUrl('rss')).toBe(feedTabUrl())
   })
