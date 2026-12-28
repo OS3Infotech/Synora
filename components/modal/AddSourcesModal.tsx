@@ -13,6 +13,7 @@ import { watchKey, watchSiteLabels, watchSourceLabel } from '@/lib/watch'
 import { refreshWatched } from '@/lib/watch-feed'
 import { sourceFromUrl } from '@/lib/watch-transfer'
 import { showToast } from '@/lib/toast'
+import { clsx } from '@/lib/utils'
 import { useTwColor } from '@/lib/theme'
 import { SOCIAL_FEED_TIMELINE_ID } from '@/lib/feed-tab'
 
