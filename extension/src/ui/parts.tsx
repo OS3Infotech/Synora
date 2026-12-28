@@ -1,0 +1,121 @@
+import type { ComponentChildren } from 'preact'
+import { useEffect, useRef } from 'preact/hooks'
+import { hostLabel } from '../shared/links'
+import type { Area, WorkspaceLayout } from '../shared/types'
+
+const PATHS = {
+  home: 'M3 11 12 4l9 7M6 9.5V20h12V9.5',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 21 21',
+  refresh: 'M20 11a8 8 0 1 0-2.3 6M20 5v6h-6',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  bookmark: 'M7 4h10v16l-5-4-5 4V4Z',
+  beside: 'M4 5h16v14H4zM12 5v14',
+  external: 'M14 5h5v5M19 5l-8 8M10 6H5v13h13v-5',
+  close: 'M6 6l12 12M18 6 6 18',
+  plus: 'M12 5v14M5 12h14',
+  edit: 'M5 19l1-4L16.5 4.5l3 3L9 18l-4 1Z',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  warn: 'M12 4 3 20h18L12 4ZM12 10v4M12 17v.5',
+  check: 'M5 13l4 4L19 7',
+} as const
+
+export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d={PATHS[name]} />
+  </svg>
+)
+
+export const IconButton = ({ icon, label, onClick, pressed }: { icon: keyof typeof PATHS; label: string; onClick: (event: MouseEvent) => void; pressed?: boolean }) => (
+  <button type="button" class="icon-button" title={label} aria-label={label} aria-pressed={pressed} onClick={onClick}>
+    <Icon name={icon} />
+  </button>
+)
+
+/** Eight quiet tints, so that sites next to each other can be told apart before they are read. */
+const tint = (text: string) => [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7) % 8
+
+/** A site's own icon where Chrome may give it, or its first letter. */
+export function SiteMark({ title, url, icons }: { title: string; url: string; icons: boolean }) {
+  const host = hostLabel(url)
+  if (icons) {
+    const src = `/_favicon/?pageUrl=${encodeURIComponent(url)}&size=32`
+    return <img class="mark" src={src} alt="" width={20} height={20} />
+  }
+  return (
+    <span class="mark" data-tint={tint(host)} aria-hidden="true">
+      {title.replace(/^[@#]/, '').charAt(0).toUpperCase() || '•'}
+    </span>
+  )
+}
+
+export const LAYOUT_NAMES: Record<WorkspaceLayout, string> = { split: 'Side by side', tiles: 'Tiled windows', tabs: 'Tabs in a group' }
+
+/** A workspace drawn as it will open: what is next to what. */
+export function Arrangement({ layout, sites, icons }: { layout: WorkspaceLayout; sites: { title: string; url: string }[]; icons: boolean }) {
+  const shown = sites.slice(0, 6)
+  const mark = (site: { title: string; url: string }) => (
+    <span class="pane" key={site.url}>
+      <SiteMark {...site} icons={icons} />
+    </span>
+  )
+  const pairs = shown.flatMap((_, index) => (index % 2 ? [] : [shown.slice(index, index + 2)]))
+  return (
+    <span class="arrangement" data-layout={layout} data-count={shown.length} aria-hidden="true">
+      {layout === 'split'
+        ? pairs.map((pair) => (
+            <span class="pair" key={pair[0].url}>
+              {pair.map(mark)}
+            </span>
+          ))
+        : shown.map(mark)}
+    </span>
+  )
+}
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  return (
+    <dialog ref={dialog} aria-label={title} onClose={onClose}>
+      <header class="dialog-head">
+        <h2>{title}</h2>
+        <IconButton icon="close" label="Close" onClick={() => dialog.current?.close()} />
+      </header>
+      {children}
+    </dialog>
+  )
+}
+
+export interface NoticeAction {
+  label: string
+  run: () => void
+}
+
+export interface NoticeContent {
+  tone: 'busy' | 'good' | 'problem'
+  text: string
+  actions?: NoticeAction[]
+}
+
+export const Notice = ({ tone, text, actions, onClose }: NoticeContent & { onClose?: () => void }) => (
+  <div class="notice" data-tone={tone} role={tone === 'problem' ? 'alert' : 'status'}>
+    <p>{text}</p>
+    {actions?.map(({ label, run }) => (
+      <button type="button" class="button" key={label} onClick={run}>
+        {label}
+      </button>
+    ))}
+    {onClose && tone !== 'busy' && <IconButton icon="close" label="Dismiss" onClick={onClose} />}
+  </div>
+)
+
+/** The part of this screen that windows can be put in. */
+export const screenArea = (): Area => {
+  const { availLeft = 0, availTop = 0, availWidth, availHeight } = window.screen as Screen & { availLeft?: number; availTop?: number }
+  return { left: availLeft, top: availTop, width: availWidth, height: availHeight }
+}
+
+export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`

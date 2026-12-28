@@ -1,0 +1,380 @@
+/** The worker and both pages together, on a stand-in for Chrome (see fake-chrome.ts). */
+import 'fake-indexeddb/auto'
+import { Window } from 'happy-dom'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { fakeChrome, type Options } from './fake-chrome'
+
+const page = new Window({ url: 'https://synora.test/', width: 1200, height: 900 })
+const scope = globalThis as any
+const real = { fetch: scope.fetch }
+for (const name of ['window', 'document', 'HTMLElement', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'navigator']) {
+  Object.defineProperty(scope, name, { value: name === 'window' ? page : (page as any)[name], configurable: true, writable: true })
+}
+// One lock at a time for each name, as the browser has it.
+const locks = new Map<string, Promise<unknown>>()
+Object.defineProperty(page.navigator, 'locks', {
+  value: {
+    request: (name: string, work: () => Promise<unknown>) => {
+      const next = (locks.get(name) ?? Promise.resolve()).then(work)
+      locks.set(name, next.catch(() => {}))
+      return next
+    },
+  },
+})
+
+const options: Options = { splitView: true, allow: true }
+const fake = fakeChrome(options)
+scope.chrome = fake.chrome
+
+const day = 86_400_000
+const item = (id: string, title: string, at: number) =>
+  `<item><guid>${id}</guid><title>${title}</title><link>https://blog.example/${id}</link><pubDate>${new Date(at).toUTCString()}</pubDate><description>About ${title}</description></item>`
+const rss = (...items: string[]) => `<rss version="2.0"><channel><title>Blog</title>${items.join('')}</channel></rss>`
+let web: Record<string, string>
+scope.fetch = async (url: string) => (url in web ? new Response(web[url]) : new Response('', { status: 404 }))
+
+let home: typeof import('../src/ui/home')
+let panel: typeof import('../src/ui/sidepanel')
+let ask: typeof import('../src/shared/messages').ask
+let store: typeof import('../src/shared/store')
+let root: HTMLElement
+
+const until = async <T,>(look: () => T | Promise<T>, what = 'something'): Promise<NonNullable<T>> => {
+  for (let i = 0; i < 200; i++) {
+    const found = await look()
+    if (found) return found as NonNullable<T>
+    await Bun.sleep(10)
+  }
+  throw new Error(`Waited in vain for ${what}. The page:\n${root?.textContent}`)
+}
+const buttons = () => [...root.querySelectorAll<HTMLElement>('button, a, [role=option], label')]
+/** The name a screen reader gives a button. */
+const label = (el: HTMLElement) => {
+  const copy = el.cloneNode(true) as HTMLElement
+  copy.querySelectorAll('[aria-hidden]').forEach((hidden) => hidden.remove())
+  return el.getAttribute('aria-label') ?? copy.textContent!.trim()
+}
+const press = async (name: string | RegExp) => {
+  const button = await until(() => buttons().find((el) => (typeof name === 'string' ? label(el) === name : name.test(label(el)))), `a button named ${name}`)
+  button.click()
+}
+const says = (text: string | RegExp) => until(() => (typeof text === 'string' ? root.textContent!.includes(text) : text.test(root.textContent!)), `the text ${text}`)
+const type = async (text: string) => {
+  const box = await until(() => root.querySelector<HTMLInputElement>('#command'))
+  box.value = text
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+  await until(() => root.querySelector('[role=option]'), 'the options of the box')
+}
+const enter = () => root.querySelector('#command')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+
+beforeAll(async () => {
+  await import('../src/worker')
+  home = await import('../src/ui/home')
+  panel = await import('../src/ui/sidepanel')
+  store = await import('../src/shared/store')
+  ask = (await import('../src/shared/messages')).ask
+})
+
+const { render } = await import('preact')
+beforeEach(() => {
+  options.splitView = true
+  options.allow = true
+  web = {}
+  fake.prompts.length = 0
+  root = document.body.appendChild(document.createElement('div'))
+})
+afterEach(() => {
+  render(null, root)
+  root.remove()
+})
+afterAll(() => {
+  scope.fetch = real.fetch
+})
+
+const showHome = async (tabId?: number) => {
+  render(<home.Home here={{ windowId: fake.main.id, tabId }} />, root)
+  await until(() => root.querySelector('#command'), 'the home tab')
+}
+
+test('installing it opens the home tab, pinned, and sets the checks going', async () => {
+  fake.events.installed.fire({ reason: 'install' })
+  await until(() => fake.main.tabs.length)
+  expect(fake.main.tabs[0]).toMatchObject({ url: 'chrome-extension://synora/home.html', pinned: true, active: true })
+  await until(() => fake.alarms.get('check-feeds'))
+  // Nothing beyond what the manifest needs is asked for up front.
+  expect(fake.prompts).toEqual([])
+})
+
+describe('the feed', () => {
+  test('a pasted link is followed after one question from Chrome', async () => {
+    web['https://blog.example/feed.xml'] = rss(item('1', 'Old news', Date.now() - 2 * day))
+    await showHome()
+    await says('Fill your feed')
+    await type('https://blog.example/feed.xml')
+    expect(root.querySelector('[role=option]')!.textContent).toContain('Follow blog.example')
+    enter()
+    await says('Following blog.example')
+    expect(fake.prompts).toEqual([{ origins: ['https://blog.example/*'] }])
+    await until(() => root.querySelector('.post strong')?.textContent === 'Old news')
+    // What was there before is not news.
+    expect(fake.badge.text).toBe('')
+  })
+
+  test('a page without a feed address is looked at, and its feed is found', async () => {
+    web['https://site.example/'] = '<html><link rel="alternate" type="application/rss+xml" href="https://feeds.other.example/x"></html>'
+    web['https://feeds.other.example/x'] = rss(item('s1', 'From the other host', Date.now() - day))
+    await showHome()
+    await type('site.example')
+    enter()
+    // The feed is on another host, so Chrome is asked again, for that one.
+    await press('Allow feeds.other.example')
+    await says('Following site.example')
+    expect((await store.readState()).sources.at(-1)).toMatchObject({ handle: 'https://feeds.other.example/x', url: 'https://site.example/' })
+  })
+
+  test('a link to a social profile says so, and is kept as a site', async () => {
+    await showHome()
+    await type('https://x.com/nasa')
+    expect(root.querySelector('[role=option]')!.textContent).toContain("X posts can't show in the feed")
+    enter()
+    await says('Saved @nasa · X. It opens in one click from Sites.')
+    expect((await store.readState()).sites.at(-1)).toMatchObject({ title: '@nasa · X', url: 'https://x.com/nasa' })
+    expect(fake.prompts).toEqual([])
+  })
+
+  test('without access nothing is read, and the link can still be kept', async () => {
+    options.allow = false
+    await showHome()
+    await type('https://importai.substack.com/')
+    enter()
+    await says("Synora can't show posts from importai.substack.com on Substack")
+    await press('Save as a site')
+    await says('Saved importai.substack.com')
+  })
+
+  test('the background check finds new posts, counts them, and reading one takes it off', async () => {
+    web['https://blog.example/feed.xml'] = rss(item('2', 'Fresh one', Date.now()), item('3', 'Fresh two', Date.now()), item('1', 'Old news', Date.now() - 2 * day))
+    await store.updateState('status', (status) => Object.fromEntries(Object.entries(status).map(([key, value]) => [key, { ...value, lastCheckedAt: 1 }])))
+    fake.events.alarm.fire({ name: 'check-feeds' })
+    await until(() => fake.badge.text === '2', 'the badge')
+    const tab = fake.main.tabs[0]
+    await showHome(tab.id)
+    const link = await until(() => [...root.querySelectorAll<HTMLElement>('.post-link')].find((el) => el.textContent!.includes('Fresh one')))
+    link.click()
+    await until(() => fake.badge.text === '1')
+    // It opened beside the feed, and the feed is still in front.
+    const post = fake.main.tabs.find(({ url }) => url === 'https://blog.example/2')!
+    expect(post.splitViewId).toBe(tab.splitViewId)
+    expect(post.splitViewId).not.toBe(-1)
+    expect(tab.active).toBe(true)
+    // The next one takes its place: no second tab.
+    const before = fake.main.tabs.length
+    ;(await until(() => [...root.querySelectorAll<HTMLElement>('.post-link')].find((el) => el.textContent!.includes('Fresh two')))).click()
+    await until(() => post.url === 'https://blog.example/3')
+    expect(fake.main.tabs.length).toBe(before)
+    await until(() => fake.badge.text === '')
+    await fake.chrome.tabs.remove(post.id)
+  })
+
+  test('the digest is above the feed, opens its posts, and stays folded for the day', async () => {
+    web['https://blog.example/feed.xml'] = rss(...[2, 3, 4].map((id) => item(`${id}`, id === 2 ? 'Fresh one' : id === 3 ? 'Fresh two' : 'Fresh three', Date.now() - id * 1000)))
+    web['https://feeds.other.example/x'] = rss(`<item><guid>o1</guid><title>Fresh three, seen elsewhere</title><link>https://blog.example/4?utm_source=x</link><pubDate>${new Date().toUTCString()}</pubDate></item>`)
+    await store.updateState('status', (status) => Object.fromEntries(Object.entries(status).map(([key, value]) => [key, { ...value, lastCheckedAt: 1 }])))
+    fake.events.alarm.fire({ name: 'check-feeds' })
+    await showHome()
+    await says('Top 4 since yesterday')
+    const rows = () => [...root.querySelectorAll('.digest li')].map((el) => el.textContent!)
+    // Two sources link to it, so it is first, and both are one click away.
+    await until(() => rows()[0]?.startsWith('Fresh three'))
+    expect(rows()[0]).toContain('also from')
+    expect(root.querySelectorAll('.digest li')[0].querySelectorAll('a')).toHaveLength(2)
+
+    const link = [...root.querySelectorAll<HTMLElement>('.digest-link')].find((el) => el.textContent === 'Fresh two')!
+    link.click()
+    const tab = await until(() => fake.main.tabs.find(({ url }) => url === 'https://blog.example/3'))
+    await fake.chrome.tabs.remove(tab.id)
+
+    await press('Hide for today')
+    await until(() => root.querySelector('#digest-list')!.hasAttribute('hidden'))
+    render(null, root)
+    await showHome()
+    await until(() => root.querySelector('#digest-list')!.hasAttribute('hidden'))
+    await store.updateState('settings', (settings) => ({ ...settings, digestFolded: '2020-01-01' }))
+    await until(() => !root.querySelector('#digest-list')!.hasAttribute('hidden'))
+    // Turned off in the settings, it is gone, and it is not in the way for the tests below.
+    await store.updateState('settings', (settings) => ({ ...settings, digest: false }))
+    await until(() => !root.querySelector('.digest'))
+    await ask('read', {})
+  })
+
+  test('a post without a date keeps the time it was first seen', async () => {
+    const { mergePosts, listPosts } = await import('../src/shared/posts-db')
+    const undated = (at: number) => ({ id: 'u', site: 'rss' as const, handle: 'u', url: 'https://u.example/1', text: 'No date', createdAtMs: at, undated: true })
+    await mergePosts('u', [undated(1000)], { now: 1000, initial: true, max: 100 })
+    await mergePosts('u', [undated(9000)], { now: 9000, initial: false, max: 100 })
+    expect((await listPosts(['u']))[0].createdAtMs).toBe(1000)
+  })
+
+  test('without Split View posts share one reading tab', async () => {
+    options.splitView = false
+    const { createSplit } = fake.chrome.tabs
+    delete fake.chrome.tabs.createSplit
+    await showHome(fake.main.tabs[0].id)
+    const click = async (title: string) => (await until(() => [...root.querySelectorAll<HTMLElement>('.post-link')].find((el) => el.textContent!.includes(title)))).click()
+    const before = fake.main.tabs.length
+    await click('Fresh one')
+    await until(() => fake.main.tabs.length === before + 1)
+    const reading = fake.main.tabs.at(-1)!
+    await until(() => reading.active)
+    await Bun.sleep(30)
+    await click('Fresh two')
+    await until(() => reading.url === 'https://blog.example/3')
+    expect(fake.main.tabs.length).toBe(before + 1)
+    await fake.chrome.tabs.remove(reading.id)
+    fake.chrome.tabs.createSplit = createSplit
+  })
+
+  test('posts are saved, and found by their words', async () => {
+    await showHome()
+    await says('Fresh one')
+    const post = await until(() => [...root.querySelectorAll('.post')].find((el) => el.textContent!.includes('Fresh one')))
+    post.querySelector<HTMLElement>('[aria-label="Save for later"]')!.click()
+    await until(() => root.querySelector('[aria-label="Remove from saved"]'))
+    await type('two blog')
+    await press(/^Show 1 post with/)
+    await until(() => root.querySelectorAll('.post').length === 1)
+    expect(root.querySelector('.post strong')!.textContent).toBe('Fresh two')
+  })
+
+  test('the keyboard goes through the posts', async () => {
+    await showHome()
+    await says('Fresh one')
+    const key = (name: string) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+    // The keys work once the page has settled.
+    await Bun.sleep(50)
+    key('j')
+    const first = document.activeElement!
+    expect(first.className).toBe('post-link')
+    key('j')
+    expect(document.activeElement).not.toBe(first)
+    key('k')
+    expect(document.activeElement).toBe(first)
+    key('/')
+    expect(document.activeElement!.id).toBe('command')
+  })
+
+  test('a source that stops answering says so, and unfollowing takes its posts and its access away', async () => {
+    web = {}
+    await store.updateState('status', (status) => Object.fromEntries(Object.entries(status).map(([key, value]) => [key, { ...value, lastCheckedAt: 1 }])))
+    fake.events.alarm.fire({ name: 'check-feeds' })
+    await until(async () => (await store.readState()).status['rss:https://blog.example/feed.xml'].error === 'not-found')
+    await showHome()
+    await press('BlogHas a problem')
+    await says('The last check didn’t work.')
+    await press('Stop following')
+    await says('You no longer follow Blog.')
+    expect((await store.readState()).sources.map(({ handle }) => handle)).toEqual(['https://feeds.other.example/x'])
+    expect(fake.held.origins.has('https://blog.example/*')).toBe(false)
+    await until(() => !root.textContent!.includes('Old news'))
+  })
+})
+
+describe('workspaces', () => {
+  const urls = () => fake.main.tabs.map(({ url }) => new URL(url).hostname)
+
+  test('open as Split View pairs in a named group, and a second click goes back to them', async () => {
+    await showHome()
+    await press(/Morning AI/)
+    await press(/Morning AI ?Opens 4 sites/)
+    await until(() => fake.groups.size === 1 && fake.main.tabs.filter(({ splitViewId }) => splitViewId !== -1).length === 4, 'four paired tabs')
+    const [group] = fake.groups.values()
+    await until(() => (group as any).title === 'Morning AI')
+    const tabs = fake.main.tabs.filter(({ groupId }) => groupId === group.id)
+    expect(tabs.map(({ url }) => new URL(url).hostname)).toEqual(['chatgpt.com', 'claude.ai', 'gemini.google.com', 'www.perplexity.ai'])
+    expect(tabs[0].splitViewId).toBe(tabs[1].splitViewId)
+    expect(tabs[2].splitViewId).toBe(tabs[3].splitViewId)
+    expect(tabs[0].splitViewId).not.toBe(tabs[2].splitViewId)
+    await until(() => tabs[0].active)
+
+    const count = urls().length
+    await says('Open. Go to it')
+    await press(/Morning AI ?Open\. Go to it/)
+    await Bun.sleep(80)
+    expect(urls().length).toBe(count)
+  })
+
+  test('a closed site comes back into its pair', async () => {
+    const claude = fake.main.tabs.find(({ url }) => url.includes('claude.ai'))!
+    await fake.chrome.tabs.remove(claude.id)
+    await showHome()
+    await press(/Morning AI ?Open\. Go to it/)
+    const pair = await until(() => {
+      const back = fake.main.tabs.find(({ url }) => url.includes('claude.ai'))
+      return back && back.splitViewId !== -1 ? back : undefined
+    }, 'the pair')
+    expect(fake.main.tabs.find(({ url }) => url.includes('chatgpt.com'))!.splitViewId).toBe(pair.splitViewId)
+  })
+
+  test('opening another folds the first', async () => {
+    await store.updateState('workspaces', (all) => [...all, { id: 'two', name: 'Two', layout: 'tabs', sites: [{ title: 'A', url: 'https://a.example/' }] }])
+    await showHome()
+    await press(/Two ?Opens 1 site/)
+    await until(() => [...fake.groups.values()].some(({ title, collapsed }) => title === 'Morning AI' && collapsed))
+    expect([...fake.groups.values()].find(({ title }) => title === 'Two')!.collapsed).toBe(false)
+  })
+
+  test('closing one closes its tabs and no others', async () => {
+    await showHome()
+    await press('Close the tabs of Two')
+    await until(() => !urls().includes('a.example'))
+    expect(urls()).toContain('chatgpt.com')
+  })
+
+  test('in a Chrome without Split View they open as windows that fill the screen, and Synora says why', async () => {
+    options.splitView = false
+    const { createSplit } = fake.chrome.tabs
+    delete fake.chrome.tabs.createSplit
+    await store.updateState('workspaces', () => [{ id: 'tiled', name: 'Tiled', layout: 'split', sites: ['a', 'b', 'c'].map((name) => ({ title: name, url: `https://${name}.example/` })) }])
+    Object.assign(page.screen, {})
+    await showHome()
+    await press(/Tiled ?Opens 3 sites/)
+    await says('needs Chrome 155 or newer')
+    const popups = [...fake.windows.values()].filter(({ type }) => type === 'popup')
+    expect(popups).toHaveLength(3)
+    fake.chrome.tabs.createSplit = createSplit
+  })
+})
+
+describe('the side panel', () => {
+  test('goes back to a site that is open instead of opening it again', async () => {
+    render(<panel.SidePanel here={{ windowId: fake.main.id }} />, root)
+    await until(() => root.querySelector('.sites'))
+    const before = fake.main.tabs.length
+    await press('YouTube')
+    await until(() => fake.main.tabs.length === before + 1)
+    await until(() => root.querySelector('.open-now')?.textContent?.includes('YouTube'))
+    await fake.chrome.tabs.update(fake.main.tabs[0].id, { active: true })
+    const youtube = fake.main.tabs.find(({ url }) => url.includes('youtube.com'))!
+    buttons().find((el) => el.className === 'site' && label(el) === 'YouTube')!.click()
+    await until(() => youtube.active)
+    expect(fake.main.tabs.length).toBe(before + 1)
+  })
+
+  test('opens a site beside the page in front', async () => {
+    render(<panel.SidePanel here={{ windowId: fake.main.id }} />, root)
+    const youtube = fake.main.tabs.find(({ url }) => url.includes('youtube.com'))!
+    await press('Open LinkedIn beside this page')
+    const linkedin = await until(() => fake.main.tabs.find(({ url }) => url.includes('linkedin.com')))
+    expect(linkedin.splitViewId).toBe(youtube.splitViewId)
+  })
+
+  test('adds the page in front, once Chrome lets it see which one it is', async () => {
+    render(<panel.SidePanel here={{ windowId: fake.main.id }} />, root)
+    await fake.chrome.tabs.create({ url: 'https://www.linkedin.com/in/some-one/', windowId: fake.main.id })
+    await press('Add this page')
+    await says("LinkedIn posts can't show in the feed")
+    expect(fake.prompts).toEqual([{ permissions: ['tabs'] }])
+    await press('Save as a site')
+    await until(async () => (await store.readState()).sites.at(-1)!.title === 'some-one · LinkedIn')
+  })
+})

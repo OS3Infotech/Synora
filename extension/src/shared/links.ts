@@ -1,0 +1,143 @@
+/** What a pasted link is to Synora: something to follow in the feed, or a site to open in one click. */
+import { blogRssUrl } from '@/lib/watch/sites/blog'
+import { getWatchTarget, splitMastodonHandle, watchKey, watchProfileUrl, watchSourceLabel } from '@/lib/watch/target'
+import { watchSiteLabels } from '@/lib/watch/types'
+import { isFeedSite, type FeedSite, type Source } from './types'
+
+export interface FeedTarget {
+  site: FeedSite
+  handle: string
+}
+
+export type LinkKind =
+  | { kind: 'feed'; target: FeedTarget; label: string; siteName: string; url: string; /** As it was pasted. */ pasted: string; origins: string[] }
+  | { kind: 'tab'; siteName: string; title: string; url: string }
+  | { kind: 'lookup'; host: string; url: string; origins: string[] }
+
+const BLUESKY_API = 'https://public.api.bsky.app/*'
+
+/** Sites whose posts Synora does not read. They open as tabs, signed in as the user already is. */
+const TAB_ONLY: [RegExp, string][] = [
+  [/^(?:x|twitter)\.com$/, 'X'],
+  [/(?:^|\.)instagram\.com$/, 'Instagram'],
+  [/^threads\.(?:com|net)$/, 'Threads'],
+  [/(?:^|\.)facebook\.com$/, 'Facebook'],
+  [/^(?:m\.)?tiktok\.com$/, 'TikTok'],
+  [/(?:^|\.)linkedin\.com$/, 'LinkedIn'],
+  [/^(?:(?:m|music)\.)?youtube\.com$|^youtu\.be$/, 'YouTube'],
+  [/(?:^|\.)reddit\.com$/, 'Reddit'],
+  [/(?:^|\.)pinterest\.[a-z.]+$/, 'Pinterest'],
+  [/(?:^|\.)twitch\.tv$/, 'Twitch'],
+  [/(?:^|\.)quora\.com$/, 'Quora'],
+  [/^(?:m\.)?vk\.com$/, 'VK'],
+  [/^chatgpt\.com$/, 'ChatGPT'],
+  [/^claude\.ai$/, 'Claude'],
+  [/^gemini\.google\.com$/, 'Gemini'],
+  [/^perplexity\.ai$/, 'Perplexity'],
+  [/^grok\.com$/, 'Grok'],
+  [/^copilot\.microsoft\.com$/, 'Copilot'],
+  [/^poe\.com$/, 'Poe'],
+  [/^character\.ai$/, 'Character.AI'],
+  [/^web\.whatsapp\.com$/, 'WhatsApp'],
+  [/^web\.telegram\.org$/, 'Telegram'],
+  [/(?:^|\.)discord\.com$/, 'Discord'],
+  [/(?:^|\.)slack\.com$/, 'Slack'],
+]
+
+const bareHost = (hostname: string) => hostname.toLowerCase().replace(/^www\./, '')
+
+/** An address that is safe to open or load: http or https only, whatever a feed or a file says. */
+export function safeUrl(value: string | undefined | null, base?: string): string | undefined {
+  if (!value) return undefined
+  try {
+    const url = new URL(value, base)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The link in what was typed, made whole; undefined when it is words to search for. */
+export function parseLink(input: string): string | undefined {
+  const text = input.trim()
+  if (!text || /\s/.test(text)) return undefined
+  // A Mastodon handle as people write it: @user@server.
+  const handle = text.match(/^@([A-Za-z0-9_]{1,30})@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/i)
+  if (handle) return `https://${handle[2].toLowerCase()}/@${handle[1]}`
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) && !/^https?:\/\//i.test(text)) return undefined
+  const url = safeUrl(/^https?:\/\//i.test(text) ? text.replace(/^http:/i, 'https:') : `https://${text}`)
+  if (!url) return undefined
+  const { hostname, username, password } = new URL(url)
+  if (username || password) return undefined
+  return /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/i.test(hostname) ? url : undefined
+}
+
+export const originOf = (url: string) => `${new URL(url).origin}/*`
+
+/** The addresses Chrome has to let Synora read for a source, as few as there can be. */
+export function sourceOrigins({ site, handle }: FeedTarget): string[] {
+  if (site === 'bluesky') return [BLUESKY_API]
+  if (site === 'mastodon') return [`https://${splitMastodonHandle(handle).host}/*`]
+  return [originOf(blogRssUrl(site, handle).replace(/^http:/i, 'https:'))]
+}
+
+const tabTitle = (url: URL, siteName: string) => {
+  const target = getWatchTarget(url.toString())
+  if (target && !isFeedSite(target.site)) return `${watchSourceLabel(target)} · ${siteName}`
+  // linkedin.com/in/name, linkedin.com/company/name, youtube.com/@name, pinterest.com/name and the like.
+  const parts = url.pathname.split('/').filter(Boolean)
+  const name = parts.find((part) => part.startsWith('@')) || (/^(?:in|company|school|c|channel|user)$/.test(parts[0]) ? parts[1] : undefined)
+  if (!name) return siteName
+  try {
+    return `${decodeURIComponent(name)} · ${siteName}`
+  } catch {
+    return `${name} · ${siteName}`
+  }
+}
+
+export function classifyLink(input: string): LinkKind | undefined {
+  const url = parseLink(input)
+  if (!url) return undefined
+  const parsed = new URL(url)
+  const host = bareHost(parsed.hostname)
+  const tabOnly = TAB_ONLY.find(([pattern]) => pattern.test(host))
+  if (tabOnly) return { kind: 'tab', siteName: tabOnly[1], title: tabTitle(parsed, tabOnly[1]), url }
+  const target = getWatchTarget(url)
+  if (target && isFeedSite(target.site)) {
+    const feed = { site: target.site, handle: target.handle }
+    return {
+      kind: 'feed',
+      target: feed,
+      label: watchSourceLabel(feed),
+      siteName: watchSiteLabels[feed.site],
+      url: watchProfileUrl(feed),
+      pasted: url,
+      origins: sourceOrigins(feed),
+    }
+  }
+  return { kind: 'lookup', host, url, origins: [originOf(url)] }
+}
+
+export const makeSource = (target: FeedTarget, extra: Partial<Source> = {}): Source => ({
+  ...target,
+  ...extra,
+  key: watchKey(target),
+  addedAt: extra.addedAt ?? Date.now(),
+})
+
+export const sourceName = (source: Source, status?: { name?: string }) => source.name || status?.name || watchSourceLabel(source)
+
+export const sourcePage = (source: Source, status?: { url?: string }) => {
+  if (source.url) return source.url
+  if (status?.url) return status.url
+  // A feed's own address shows markup, so its site is opened instead.
+  return source.site === 'rss' ? `${new URL(blogRssUrl('rss', source.handle)).origin}/` : watchProfileUrl(source)
+}
+
+export const hostLabel = (url: string) => {
+  try {
+    return bareHost(new URL(url).hostname)
+  } catch {
+    return url
+  }
+}

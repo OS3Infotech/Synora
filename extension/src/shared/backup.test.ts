@@ -1,0 +1,80 @@
+import { describe, expect, test } from 'bun:test'
+import { makeBackup, mergeImport, readBackup } from './backup'
+import { DEFAULT_SITES } from './sites'
+import { DEFAULT_SETTINGS, type State } from './types'
+
+const desktop = (watch: unknown, bookmarks: unknown = []) => JSON.stringify({ kind: 'nora-settings', version: 1, settings: {}, bookmarks, watch })
+
+describe('a backup of the desktop app', () => {
+  test('brings its open sources to the feed, and its social ones to the sites', () => {
+    const imported = readBackup(
+      desktop(
+        {
+          profiles: [
+            { site: 'rss', handle: 'https://huggingface.co/blog/feed.xml', name: 'Hugging Face Blog', timeline: 'Open-Source LLMs' },
+            { site: 'bluesky', handle: 'bsky.app', checkIntervalMinutes: 30 },
+            { site: 'x', handle: 'nasa', name: 'NASA' },
+            { site: 'reddit', handle: 'r/LocalLLaMA' },
+          ],
+          timelines: [{ name: 'Open-Source LLMs' }],
+        },
+        [{ url: 'https://claude.ai', title: 'Claude' }],
+      ),
+    )
+    expect(imported.sources.map(({ key, name, topic, checkIntervalMinutes }) => ({ key, name, topic, checkIntervalMinutes }))).toEqual([
+      { key: 'rss:https://huggingface.co/blog/feed.xml', name: 'Hugging Face Blog', topic: 'Open-Source LLMs', checkIntervalMinutes: undefined },
+      { key: 'bluesky:bsky.app', name: undefined, topic: undefined, checkIntervalMinutes: 30 },
+    ])
+    expect(imported.sites).toEqual([
+      { title: 'NASA · X', url: 'https://x.com/nasa' },
+      { title: 'r/LocalLLaMA · Reddit', url: 'https://www.reddit.com/r/LocalLLaMA/' },
+      { title: 'Claude', url: 'https://claude.ai/' },
+    ])
+    expect(imported.skipped).toBe(0)
+  })
+
+  test('leaves out what is not a web address or not a source', () => {
+    const imported = readBackup(
+      desktop(
+        { profiles: [{ site: 'rss', handle: 'javascript:alert(1)//' }, { site: 'constructor', handle: 'a' }, { site: 'x', handle: '../settings' }, 7, { site: 'medium', handle: '@ev' }] },
+        [{ url: 'javascript:alert(1)' }, { url: 'nora://feed' }],
+      ),
+    )
+    expect(imported.sources.map(({ key }) => key)).toEqual(['medium:@ev'])
+    expect(imported.sites).toEqual([])
+    expect(imported.skipped).toBe(6)
+  })
+
+  test('says so when the file is something else', () => {
+    expect(() => readBackup('hello')).toThrow('not a Synora backup')
+    expect(() => readBackup('{"kind":"other"}')).toThrow('not a Synora backup')
+    expect(() => readBackup(desktop({}))).toThrow('no sources')
+  })
+})
+
+test('an OPML file keeps its folders as topics', () => {
+  const imported = readBackup(`<?xml version="1.0"?><opml version="2.0"><body>
+    <outline text="Tech"><outline text="A &amp; B" type="rss" xmlUrl="https://a.example/index" htmlUrl="https://a.example/"/></outline>
+    <outline text="NASA" htmlUrl="https://x.com/nasa"/>
+    <outline text="Ev" htmlUrl="https://medium.com/@ev" xmlUrl="https://medium.com/feed/@ev"/>
+  </body></opml>`)
+  expect(imported.sources.map(({ key, name, topic, url }) => ({ key, name, topic, url }))).toEqual([
+    { key: 'rss:https://a.example/index', name: 'A & B', topic: 'Tech', url: 'https://a.example/' },
+    { key: 'medium:@ev', name: 'Ev', topic: undefined, url: undefined },
+  ])
+  expect(imported.sites).toEqual([{ title: 'NASA · X', url: 'https://x.com/nasa' }])
+})
+
+test('Synora reads back its own backup, and adds nothing twice', () => {
+  const state: State = {
+    ...mergeImport({ sources: [], sites: DEFAULT_SITES, workspaces: [] }, readBackup(desktop({ profiles: [{ site: 'medium', handle: '@ev', timeline: 'Essays' }] }))),
+    workspaces: [{ id: '1', name: 'Morning', layout: 'tiles', sites: [{ title: 'X', url: 'https://x.com/home' }] }],
+    status: {},
+    settings: DEFAULT_SETTINGS,
+  }
+  const again = readBackup(makeBackup(state))
+  expect(again.skipped).toBe(0)
+  expect(again.sources[0]).toMatchObject({ key: 'medium:@ev', topic: 'Essays' })
+  expect(again.workspaces[0]).toMatchObject({ name: 'Morning', layout: 'tiles', sites: state.workspaces[0].sites })
+  expect(mergeImport(state, again)).toEqual({ sources: state.sources, sites: state.sites, workspaces: state.workspaces })
+})
