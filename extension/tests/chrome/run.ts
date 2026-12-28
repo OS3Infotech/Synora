@@ -12,6 +12,7 @@ import { $ } from 'bun'
 import { cp, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launch, type Browser, type Page, type Target, type WebWorker } from 'puppeteer-core'
+import { look } from './look'
 import { publish, PORT, serve } from './sites'
 
 const root = join(import.meta.dir, '..', '..')
@@ -62,8 +63,14 @@ async function until<T>(look: () => Promise<T> | T, what: string, timeout = 10_0
 /** The whole screen, with Chrome's own parts: the tab strip, the side panel, what it asks. */
 const screen = (name: string) => $`import -window root ${join(pictures, `${name}.png`)}`.quiet().nothrow()
 
+const looks: { name: string; faults: string[] }[] = []
+
+/** A picture of a page, and what can be told of how it looks without eyes. */
 const shot = async (page: Page, name: string, fullPage = false) => {
   await page.screenshot({ path: join(pictures, `${name}.png`) as `${string}.png`, fullPage })
+  const { faults, facts } = await page.evaluate(look)
+  looks.push({ name, faults })
+  console.log(`      ${name}: ${facts}`)
 }
 
 interface Run {
@@ -85,8 +92,6 @@ async function start(path: string, profile: string): Promise<Run> {
     args: [
       // GitHub's machines don't allow Chrome's own sandbox. Only this test's pages are opened.
       '--no-sandbox',
-      '--window-size=1400,940',
-      '--window-position=0,0',
       '--no-first-run',
       '--lang=en-US',
       `--host-resolver-rules=MAP *.synora.test 127.0.0.1:${PORT}`,
@@ -107,6 +112,13 @@ async function start(path: string, profile: string): Promise<Run> {
     if (['error', 'warn'].includes(message.type())) problems.push(`home: ${message.text()}`)
   })
   await home.waitForSelector('#command')
+  // Not with Chrome's own switch for it, which would give every window this size, tiled ones too.
+  await worker.evaluate(async () => {
+    const window = await chrome.windows.getLastFocused()
+    await chrome.windows.update(window.id!, { state: 'normal' })
+    await chrome.windows.update(window.id!, { left: 0, top: 0, width: 1400, height: 940 })
+  })
+  await Bun.sleep(500)
   return { browser, worker, home, id }
 }
 
@@ -179,11 +191,15 @@ const dist = join(root, 'dist')
       await screen('03-chrome-asks')
       const allowed = () => worker.evaluate(() => chrome.permissions.contains({ origins: ['https://news.synora.test/*'] }))
       expect(!(await allowed()), 'Chrome did not ask.')
+      let answered = ''
       // The question is Chrome's own window, so it is answered from the keyboard.
       for (const keys of [['Tab', 'Return'], ['Tab', 'Tab', 'Return'], ['shift+Tab', 'Return'], ['Return']]) {
         await $`xdotool key --delay 150 ${keys}`.quiet().nothrow()
         await Bun.sleep(700)
-        if (await allowed()) break
+        if (await allowed()) {
+          answered = keys.join(', ')
+          break
+        }
         if (!(await text(home)).includes("Synora can't show posts")) continue
         // That was Deny. It says so, and asks again.
         await click(home, 'Ask again')
@@ -192,6 +208,7 @@ const dist = join(root, 'dist')
       expect(await allowed(), 'The question could not be answered from the keyboard.')
       await says(home, 'Following')
       await says(home, 'City opens its first floating library')
+      return `answered with ${answered}`
     })
     await browser.close()
   }
@@ -351,10 +368,18 @@ if (run) {
     await Bun.sleep(2500)
     await screen('11-tiled-windows')
     const windows = await worker.evaluate(() => chrome.windows.getAll({ windowTypes: ['popup'] }))
+    const told = windows.map(({ left, top, width, height }) => `${width}x${height}+${left}+${top}`).join(' ')
     expect(windows.length === 4, `There are ${windows.length} windows.`)
+    const covered = windows.some((a, index) =>
+      windows.slice(index + 1).some((b) => Math.min(a.left! + a.width!, b.left! + b.width!) - Math.max(a.left!, b.left!) > 40 && Math.min(a.top! + a.height!, b.top! + b.height!) - Math.max(a.top!, b.top!) > 40),
+    )
+    expect(!covered, `They cover each other: ${told}`)
+    const size = await home.evaluate(() => screen.availWidth * screen.availHeight)
+    const share = windows.reduce((sum, { width, height }) => sum + width! * height!, 0) / size
+    expect(share > 0.9, `They fill ${Math.round(share * 100)}% of the screen: ${told}`)
     await home.bringToFront()
     await click(home, 'Close the tabs of Test desk')
-    return windows.map(({ left, top, width, height }) => `${width}x${height}+${left}+${top}`).join(' ')
+    return told
   })
 
   await check('a check in the background finds a new post and counts it', async () => {
@@ -370,11 +395,26 @@ if (run) {
     await says(home, 'Snowdrops are up early this year')
   })
 
+  await check('its keys go to the home tab', async () => {
+    const commands = await worker.evaluate(() => chrome.commands.getAll())
+    const keys = commands.map(({ name, shortcut }) => `${name}: ${shortcut || 'none'}`).join(', ')
+    expect(commands.every(({ shortcut }) => shortcut), `Chrome gave out these keys: ${keys}`)
+    const page = await browser.newPage()
+    await page.goto('https://two.synora.test/')
+    await page.bringToFront()
+    await page.click('h1')
+    await $`xdotool key --clearmodifiers alt+shift+s`.quiet().nothrow()
+    await until(async () => (await tabs(worker)).find(({ index, active, pinned }) => !index && active && pinned), `the home tab (${keys})`, 4000)
+    await page.close()
+    return keys
+  })
+
   await check('the side panel opens next to a page', async () => {
     const page = await browser.newPage()
     await page.goto('https://one.synora.test/')
     await page.bringToFront()
-    await $`xdotool key alt+shift+p`.quiet().nothrow()
+    await page.click('h1')
+    await $`xdotool key --clearmodifiers alt+shift+p`.quiet().nothrow()
     const isPanel = (target: Target) => target.url().endsWith('/sidepanel.html')
     let how = 'with its keys'
     let target = await browser.waitForTarget(isPanel, { timeout: 5000 }).catch(() => undefined)
@@ -405,6 +445,21 @@ if (run) {
     await shot(home, '16-settings-dark')
     await colours(home, 'light')
     await click(home, 'Close')
+  })
+
+  await check('beside a post, the home tab still fits', async () => {
+    const page = await browser.newPage()
+    await page.setViewport({ width: 690, height: 860 })
+    await page.goto(home.url())
+    await page.waitForSelector('.post')
+    await shot(page, '17-home-half-width', true)
+    await page.close()
+  })
+
+  await check('nothing is hard to read, cut off or covered', async () => {
+    const faults = looks.flatMap((item) => item.faults.map((fault) => `${item.name}: ${fault}`))
+    expect(!faults.length, faults.join('\n      '))
+    return `${looks.length} pictures measured`
   })
 
   await check('nothing in the pages or the worker went wrong on the way', async () => {
