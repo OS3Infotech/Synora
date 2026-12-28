@@ -33,7 +33,12 @@ bun run typecheck  # uses the TypeScript of the repository's root, or a global o
 
 `src/**/*.test.ts` also runs with the repository's own `bun test`. `tests/extension.check.tsx` runs the
 worker and both pages against a stand-in for Chrome that follows its documented rules. It is not a
-browser: load the extension in Chrome before a release.
+browser.
+
+`tests/chrome/run.ts` runs the built extension in a real Chrome, against made-up sites on the same
+machine, and takes pictures. GitHub runs it on every pull request that touches the extension (the
+workflow **Extension in Chrome**), and keeps the pictures with the run. It can't sign in to a real site:
+try that by hand before a release.
 
 ## How it is put together
 

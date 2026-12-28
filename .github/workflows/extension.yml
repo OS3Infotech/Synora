@@ -1,0 +1,50 @@
+name: Extension in Chrome
+
+on:
+  pull_request:
+    paths:
+      - extension/**
+      - lib/watch/**
+      - .github/workflows/extension.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extension
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: install
+        run: |
+          bun install --frozen-lockfile
+          sudo apt-get update -qq
+          sudo apt-get install -yqq xvfb openbox xdotool imagemagick
+
+      - name: test
+        run: bun run test
+
+      - name: build
+        run: bun run build
+
+      # Made-up sites only: the pictures are public, as this repository is.
+      - name: run it in Chrome
+        run: xvfb-run -a -s '-screen 0 1440x960x24' bash -c 'openbox & sleep 1; bun tests/chrome/run.ts'
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: chrome-pictures
+          path: |
+            extension/chrome-test/pictures
+            extension/chrome-test/results.json
+          retention-days: 14
