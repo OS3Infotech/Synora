@@ -120,10 +120,13 @@ class NouWebView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     CookieManager.getInstance().setAcceptCookie(true)
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-    // Suppress X-Requested-With (otherwise WebView sends the package name, which Google
-    // uses to block OAuth as `disallowed_useragent`).
+    // X-Requested-With carries the package name. Sites are not told it, except Google's sign-in
+    // pages: Google decides there which apps may sign people in, so it is not hidden from them.
     if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
-      WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
+      WebSettingsCompat.setRequestedWithHeaderOriginAllowList(
+        settings,
+        setOf("https://accounts.google.com", "https://accounts.youtube.com"),
+      )
     }
 
     // https://stackoverflow.com/a/64564676

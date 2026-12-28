@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer, webFrame } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import youTubeGuard from 'nora/assets/scripts/youtube.bjs?raw'
 import { WATCH_PAGE_SCRIPT_CHANNEL } from '../main/ipc/constants'
+import { APP_WINDOW_ARGUMENT } from '../main/lib/trusted-sender'
+import { createPageBridge } from './bridge'
 import { observeNotificationClicks, installNotificationClickHandler, setupNotificationClicks } from './notifications'
 
 // Never inject scripts or expose Electron APIs on Google authentication domains.
@@ -61,18 +63,8 @@ if (process.argv.includes('--nora-tab-guest') && !isGoogleAuthDomain) {
 // The renderer bridge stays a main-frame API. Every top-level page already had
 // it; handing it to third-party iframes as well would be a new grant.
 if (process.isMainFrame && !isGoogleAuthDomain) {
-  // Guests only need content messages. In particular, never expose arbitrary IPC
-  // sends that could bypass the isolated notification click check.
-  const api = process.argv.includes('--nora-tab-guest') ? {
-    ipcRenderer: {
-      sendToHost: (channel: string, ...args: unknown[]) => {
-        if (channel !== 'activate-tab') ipcRenderer.sendToHost(channel, ...args)
-      },
-      send: (channel: string, ...args: unknown[]) => {
-        if (channel === 'channel:content') ipcRenderer.send(channel, ...args)
-      },
-    },
-  } : electronAPI
+  // The app's own window says so itself; whatever else loads this preload shows web pages.
+  const api = process.argv.includes(APP_WINDOW_ARGUMENT) ? electronAPI : createPageBridge(ipcRenderer)
   // Use `contextBridge` APIs to expose Electron APIs to
   // renderer only if context isolation is enabled, otherwise
   // just add to the DOM global.

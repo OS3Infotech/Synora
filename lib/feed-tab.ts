@@ -8,6 +8,20 @@ export const SOCIAL_FEED_TAB_URL = `${FEED_TAB_URL}?timeline=${encodeURIComponen
 /** Social sites that appear in the Social Feed. */
 export const SOCIAL_FEED_SITES = new Set(['instagram', 'facebook', 'x', 'threads', 'tiktok', 'bluesky', 'mastodon'])
 
+/**
+ * The profiles a feed tab shows: all of a timeline's own, whatever their site; the social ones for the
+ * Social Feed; and the rest for the whole feed. What is counted as unread goes by it too.
+ */
+export const feedProfiles = <T extends { site: string; timelineId?: string }>(
+  profiles: T[],
+  feedId: string | undefined,
+  timelineId: string | undefined,
+) => {
+  if (feedId === SOCIAL_FEED_TIMELINE_ID) return profiles.filter((profile) => SOCIAL_FEED_SITES.has(profile.site))
+  if (timelineId) return profiles.filter((profile) => profile.timelineId === timelineId)
+  return profiles.filter((profile) => !SOCIAL_FEED_SITES.has(profile.site))
+}
+
 export const isFeedTabUrl = (url: string | null | undefined) =>
   !!url && (url === FEED_TAB_URL || url.startsWith(`${FEED_TAB_URL}?`))
 
