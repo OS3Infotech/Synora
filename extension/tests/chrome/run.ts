@@ -138,7 +138,8 @@ async function click(page: Page, name: string) {
           copy.querySelectorAll('[aria-hidden]').forEach((hidden) => hidden.remove())
           return (el.getAttribute('aria-label') ?? copy.textContent ?? '').trim()
         }
-        return [...document.querySelectorAll('button, a, label')].find((el) => nameOf(el).startsWith(wanted) && (el as HTMLElement).offsetParent) ?? null
+        // What is behind an open dialog can't be clicked.
+        return [...(document.querySelector('dialog[open]') ?? document).querySelectorAll('button, a, label')].find((el) => nameOf(el).startsWith(wanted) && (el as HTMLElement).offsetParent) ?? null
       }, name).then((found) => found.asElement()),
     `a button named “${name}”`,
   )
