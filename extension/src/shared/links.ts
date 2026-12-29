@@ -2,7 +2,7 @@
 import { blogRssUrl } from '@/lib/watch/sites/blog'
 import { getWatchTarget, splitMastodonHandle, watchKey, watchProfileUrl, watchSourceLabel } from '@/lib/watch/target'
 import { watchSiteLabels } from '@/lib/watch/types'
-import { accountOf } from './accounts'
+import { accountName, accountOf } from './accounts'
 import { isFeedSite, type Account, type FeedSite, type Source } from './types'
 
 export interface FeedTarget {
@@ -131,6 +131,8 @@ export function classifyLink(input: string): LinkKind | undefined {
       origins: withTwins(sourceOrigins(feed)),
     }
   }
+  const page = accountOf(url)
+  if (page) return { kind: 'tab', siteName: 'its website', title: accountName(page), url, account: page }
   return { kind: 'lookup', host, url, origins: withTwins([originOf(url)]) }
 }
 

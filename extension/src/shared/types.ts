@@ -47,7 +47,7 @@ export interface SiteLink {
   url: string
 }
 
-export type AccountSite = 'x' | 'instagram' | 'linkedin' | 'reddit'
+export type AccountSite = 'x' | 'instagram' | 'linkedin' | 'reddit' | 'web'
 
 /** An account on a big social site, shown on the overview. */
 export interface Account {
@@ -71,6 +71,10 @@ export interface Workspace {
   sites: { title: string; url: string }[]
 }
 
+export type SocialSite = 'x' | 'linkedin' | 'instagram' | 'reddit'
+export type Look = 'system' | 'light' | 'dark'
+export type Accent = 'mint' | 'ocean' | 'violet' | 'sunset'
+
 export type OpenPosts = 'beside' | 'reading-tab' | 'new-tab'
 
 export interface Settings {
@@ -84,6 +88,10 @@ export interface Settings {
   digestFolded: string
   /** Whether Synora has already asked once to name and fold tab groups. */
   askedTabGroups: boolean
+  /** The sites whose sign-in page Synora has opened. It can't tell whether someone is signed in. */
+  signedIn: SocialSite[]
+  look: Look
+  accent: Accent
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -95,6 +103,9 @@ export const DEFAULT_SETTINGS: Settings = {
   digest: true,
   digestFolded: '',
   askedTabGroups: false,
+  signedIn: [],
+  look: 'system',
+  accent: 'mint',
 }
 
 /** Everything kept in chrome.storage.local. Posts are in IndexedDB. */

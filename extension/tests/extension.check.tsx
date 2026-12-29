@@ -291,7 +291,40 @@ describe('the feed', () => {
   })
 })
 
+describe('topics', () => {
+  test('can be added at any time, and let go again', async () => {
+    const before = (await store.readState()).sources.length
+    await showHome(undefined, 'Discover')
+    await press(/^Security/)
+    await says('Following 3 sources on Security.')
+    expect(fake.prompts.length).toBeGreaterThan(0)
+    await press(/^Science/)
+    await says('Following 3 sources on Science.')
+    await until(() => buttons().filter((el) => ['Security', 'Science'].includes(label(el))).length === 2, 'both topics beside the feed')
+    await press('Stop following Security')
+    await says('You no longer follow the sources on Security.')
+    await press('Stop following Science')
+    await until(async () => (await store.readState()).sources.length === before)
+    expect(fake.held.origins.has('https://krebsonsecurity.com/*')).toBe(false)
+    await press('Add topics')
+    await says('Topics for your feed')
+  })
+})
+
+test('the colours are chosen in the settings', async () => {
+  await showHome()
+  await press('Settings')
+  const violet = await until(() => root.querySelector<HTMLInputElement>('input[value=violet]'))
+  violet.click()
+  await until(() => document.documentElement.dataset.accent === 'violet')
+  root.querySelector<HTMLInputElement>('input[value=mint]')!.click()
+  await until(() => document.documentElement.dataset.accent === 'mint')
+})
+
 describe('the overview', () => {
+  const updateBack = async () => {
+    await store.updateState('workspaces', (all) => all.filter(({ id }) => id !== 'social-feeds'))
+  }
   const cards = () => [...root.querySelectorAll<HTMLElement>('.card')].filter((card) => !card.hidden)
   const card = (name: string) => cards().find((item) => item.querySelector('h3')!.title === name)!
   const frames = () => cards().flatMap((item) => [...item.querySelectorAll('iframe')].filter((frame) => !frame.hidden).map((frame) => frame.getAttribute('src')))
@@ -326,9 +359,11 @@ describe('the overview', () => {
     await showHome(undefined, 'Overview')
     await press('Add accounts')
     await press(/^Everyone on AI/)
-    await until(() => cards().length === 81)
+    await says('Everyone on AI: 81 names on your overview.')
+    await press('Overview')
+    await until(() => cards().length === 82)
     await chip('Instagram')
-    await until(() => cards().length === 20 && frames().length === 20)
+    await until(() => cards().length === 21 && frames().length === 21)
     expect(frames().every((src) => src!.startsWith('https://www.instagram.com/'))).toBe(true)
     await chip('Leaders')
     await until(() => cards().length === 1)
@@ -343,6 +378,29 @@ describe('the overview', () => {
     await until(() => root.querySelector<HTMLElement>('.overview')!.hidden)
     await press('Overview')
     expect(card('OpenAI').querySelector('iframe')).toBe(frame)
+  })
+
+  test('shows Staying Ahead by its own page', async () => {
+    await showHome(undefined, 'Overview')
+    await chip('AI news')
+    await until(() => cards().length === 1)
+    expect(frames()).toEqual(['https://stayingahead.ai/daily-ai-updates'])
+  })
+
+  test('has a way to sign in on each social site, and opens the feeds together after it', async () => {
+    const tab = await fake.chrome.tabs.create({ url: 'chrome-extension://synora/home.html', windowId: fake.main.id })
+    await showHome(tab.id, 'Overview')
+    await press('Sign in to LinkedIn')
+    const page = await until(() => fake.main.tabs.find(({ url }) => url === 'https://www.linkedin.com/login'))
+    expect(page.splitViewId).toBe(fake.main.tabs.find(({ id }) => id === tab.id)!.splitViewId)
+    await until(() => buttons().some((el) => label(el) === 'Open my LinkedIn feed'))
+    await fake.chrome.tabs.remove([page.id])
+    await press('Sign in to X')
+    await press('Open all together')
+    await until(() => ['https://x.com/home', 'https://www.linkedin.com/feed/'].every((url) => fake.main.tabs.some((item) => item.url === url)), 'both feeds')
+    expect((await store.readState()).workspaces.filter(({ id }) => id === 'social-feeds')).toHaveLength(1)
+    await updateBack()
+    await fake.chrome.tabs.remove(fake.main.tabs.filter(({ url }) => /x\.com|linkedin\.com/.test(url)).map(({ id }) => id).concat(tab.id))
   })
 
   test('takes a pasted profile, once, and lets it go', async () => {

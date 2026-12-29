@@ -97,7 +97,7 @@ async function start(path: string, profile: string): Promise<Run> {
       '--no-first-run',
       '--lang=en-US',
       // The embeds of X and Instagram are made up here too, so that the pictures hold nobody's posts.
-      `--host-resolver-rules=MAP *.synora.test 127.0.0.1:${PORT}, MAP syndication.twitter.com 127.0.0.1:${PORT}, MAP www.instagram.com 127.0.0.1:${PORT}`,
+      `--host-resolver-rules=MAP *.synora.test 127.0.0.1:${PORT}, MAP syndication.twitter.com 127.0.0.1:${PORT}, MAP www.instagram.com 127.0.0.1:${PORT}, MAP stayingahead.ai 127.0.0.1:${PORT}`,
       '--ignore-certificate-errors',
     ],
   })
@@ -311,9 +311,32 @@ if (run) {
     await shot(home, '26-overview-linkedin', true)
     await click(home, 'All sites')
     await click(home, 'Add accounts')
-    await shot(home, '27-overview-add')
+    await says(home, 'Topics for your feed')
+    await shot(home, '27-discover', true)
     await click(home, 'Everyone on AI')
-    await until(async () => (await home.$$('.card')).length === 82, 'a card for every name')
+    await click(home, 'Overview')
+    await until(async () => (await home.$$('.card')).length === 83, 'a card for every name')
+    await click(home, 'AI news')
+    await until(async () => (await Promise.all(home.frames().slice(1).map((frame) => frame.evaluate(() => document.body.innerText).catch(() => '')))).some((words) => words.includes('Made-up website')), 'the page of Staying Ahead')
+    await shot(home, '29-overview-news')
+    await click(home, 'Everyone')
+    for (const accent of ['ocean', 'violet', 'sunset']) {
+      await worker.evaluate(async (value) => {
+        const { settings } = await chrome.storage.local.get(['settings'])
+        await chrome.storage.local.set({ settings: { ...(settings as object), accent: value } })
+      }, accent)
+      await home.waitForFunction((value) => document.documentElement.dataset.accent === value, {}, accent)
+      await click(home, 'Discover')
+      await shot(home, `30-${accent}-light`)
+      await colours(home, 'dark')
+      await shot(home, `30-${accent}-dark`)
+      await colours(home, 'light')
+      await click(home, 'Overview')
+    }
+    await worker.evaluate(async () => {
+      const { settings } = await chrome.storage.local.get(['settings'])
+      await chrome.storage.local.set({ settings: { ...(settings as object), accent: 'mint' } })
+    })
     await click(home, 'Researchers and builders')
     await shot(home, '28-overview-researchers')
     await click(home, 'Everyone')
@@ -551,15 +574,14 @@ if (run) {
     await take('2-feed')
     await click(page, 'Sites')
     await take('3-workspaces')
+    await click(page, 'Discover')
+    await take('4-discover')
     await click(page, 'Overview')
-    await click(page, 'Add accounts')
-    await take('4-lists')
-    await click(page, 'Add accounts')
     await colours(page, 'dark')
     await take('5-overview-dark')
     await page.close()
     await worker.evaluate((all) => chrome.storage.local.set(all), before)
-    const sizes = (await $`identify -format "%wx%h " ${storePictures}/1-overview.png ${storePictures}/2-feed.png ${storePictures}/3-workspaces.png ${storePictures}/4-lists.png ${storePictures}/5-overview-dark.png`.text()).trim()
+    const sizes = (await $`identify -format "%wx%h " ${storePictures}/1-overview.png ${storePictures}/2-feed.png ${storePictures}/3-workspaces.png ${storePictures}/4-discover.png ${storePictures}/5-overview-dark.png`.text()).trim()
     expect(sizes.split(' ').every((size) => size === '1280x800'), sizes)
     return sizes
   })

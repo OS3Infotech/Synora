@@ -71,6 +71,7 @@ describe('accounts for the overview', () => {
     for (const url of ['https://x.com/home', 'https://www.instagram.com/explore/', 'https://www.linkedin.com/feed/', 'https://www.linkedin.com/jobs/view/1/', 'https://www.reddit.com/', 'https://www.youtube.com/@OpenAI']) {
       expect(accountOf(url)).toBeUndefined()
     }
+    expect(classifyLink('https://www.stayingahead.ai/newsletter')).toMatchObject({ kind: 'tab', title: 'Staying Ahead', account: { site: 'web', handle: 'https://stayingahead.ai/daily-ai-updates' } })
     expect(classifyLink('https://x.com/OpenAI')).toMatchObject({ kind: 'tab', account: { site: 'x', handle: 'OpenAI' } })
   })
 
@@ -94,8 +95,8 @@ describe('accounts for the overview', () => {
 
   test('of the AI list are each there once, a card for each name', () => {
     expect(new Set(AI_ACCOUNTS.map(accountKey)).size).toBe(AI_ACCOUNTS.length)
-    expect(AI_PACKS.map((pack) => peopleOf(packAccounts(pack)).length)).toEqual([18, 14, 17, 22, 4, 5])
-    expect(peopleOf(AI_ACCOUNTS)).toHaveLength(80)
+    expect(AI_PACKS.map((pack) => peopleOf(packAccounts(pack)).length)).toEqual([18, 14, 17, 22, 4, 1, 5])
+    expect(peopleOf(AI_ACCOUNTS)).toHaveLength(81)
     expect(peopleOf(AI_ACCOUNTS).find(({ name }) => name === 'Mistral AI')!.accounts.map(({ site }) => site)).toEqual(['x', 'linkedin', 'reddit'])
   })
 
@@ -106,7 +107,7 @@ describe('accounts for the overview', () => {
       { site: 'x', handle: 'nasa' },
     ] as const
     const people = peopleOf(addPack([...before], AI_ACCOUNTS))
-    expect(people).toHaveLength(81)
+    expect(people).toHaveLength(82)
     expect(people[0]).toMatchObject({ name: 'Anthropic', list: 'AI companies' })
     expect(people[0].accounts.map(({ site, handle }) => `${site} ${handle}`)).toEqual(['x AnthropicAI', 'instagram anthropicai', 'instagram claudeai', 'linkedin company/anthropicresearch'])
     expect(people[1]).toMatchObject({ name: 'Sam Altman', list: 'Leaders', accounts: [{ handle: 'SAMA' }] })

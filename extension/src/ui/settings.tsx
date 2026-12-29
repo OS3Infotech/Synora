@@ -4,9 +4,10 @@ import { splitInterval, WATCH_INTERVAL_OPTIONS } from '@/lib/watch/schedule'
 import { makeBackup, mergeImport, readBackup } from '../shared/backup'
 import { ANY_SITE, askOrigins, askPermission } from '../shared/permissions'
 import { readState, updateState } from '../shared/store'
-import type { OpenPosts, Settings as SettingsState } from '../shared/types'
+import type { Accent, Look, OpenPosts, Settings as SettingsState } from '../shared/types'
 import { DataNote, Dialog, plural } from './parts'
 import { usePermission } from './hooks'
+import { ACCENTS, LOOKS } from './look'
 
 const intervalLabel = (minutes: number) => {
   const { unit, count } = splitInterval(minutes)
@@ -82,6 +83,30 @@ export function Settings({ settings, onClose }: { settings: SettingsState; onClo
 
   return (
     <Dialog title="Settings" onClose={onClose}>
+      <section>
+        <h3>Look</h3>
+        <label class="field">
+          <span>Light or dark</span>
+          <select value={settings.look} onChange={(event) => void set({ look: event.currentTarget.value as Look })}>
+            {Object.entries(LOOKS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <fieldset class="accents">
+          <legend>Colour</legend>
+          {Object.entries(ACCENTS).map(([value, label]) => (
+            <label key={value}>
+              <input type="radio" name="accent" value={value} checked={settings.accent === value} onChange={() => void set({ accent: value as Accent })} />
+              <span class="swatch" data-accent={value} aria-hidden="true" />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      </section>
+
       <section>
         <h3>Feed</h3>
         <Toggle checked={settings.background} onChange={(background) => void set({ background })} title="Check for new posts in the background">

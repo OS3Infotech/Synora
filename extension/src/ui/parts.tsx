@@ -18,9 +18,16 @@ const PATHS = {
   down: 'M12 5v14M6 13l6 6 6-6',
   warn: 'M12 4 3 20h18L12 4ZM12 10v4M12 17v.5',
   check: 'M5 13l4 4L19 7',
+  overview: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  feed: 'M4 6h16M4 12h16M4 18h10',
+  unread: 'M4 6h16v12H4zM4 7l8 6 8-6',
+  discover: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM15.5 8.5l-2 5-5 2 2-5 5-2Z',
+  sites: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
 } as const
 
-export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
+export type IconName = keyof typeof PATHS
+
+export const Icon = ({ name }: { name: IconName }) => (
   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
     <path d={PATHS[name]} />
   </svg>
@@ -115,7 +122,7 @@ export const Notice = ({ tone, text, actions, onClose }: NoticeContent & { onClo
 /** What Synora keeps and what it contacts: the first screen and the settings say the same. */
 export const DataNote = () => (
   <>
-    What you add is kept in this browser. Synora contacts the sites you follow to get posts and pictures, and has no server of its own. X and Instagram accounts on the overview load from those sites, which see your visit.{' '}
+    What you add is kept in this browser. Synora contacts the sites you follow to get posts and pictures, and has no server of its own. X, Instagram and Staying Ahead cards on the overview load from those sites, which see your visit.{' '}
     <a href="https://github.com/OS3Infotech/Synora/blob/main/extension/PRIVACY.md" target="_blank" rel="noreferrer">
       Privacy policy
     </a>

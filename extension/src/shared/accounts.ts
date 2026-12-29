@@ -8,7 +8,17 @@
 import { getWatchTarget, watchProfileUrl } from '@/lib/watch/target'
 import type { Account, AccountSite } from './types'
 
-export const ACCOUNT_SITES: Record<AccountSite, string> = { x: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', reddit: 'Reddit' }
+export const ACCOUNT_SITES: Record<AccountSite, string> = { x: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', reddit: 'Reddit', web: 'Website' }
+
+/** Websites that let another page show them, by their host: the page of each that has its news. */
+const WEB_PAGES: Record<string, { name: string; page: string }> = {
+  'stayingahead.ai': { name: 'Staying Ahead', page: 'https://stayingahead.ai/daily-ai-updates' },
+}
+
+const webPage = (hostname: string) => {
+  const host = hostname.replace(/^www\./, '')
+  return Object.hasOwn(WEB_PAGES, host) ? WEB_PAGES[host] : undefined
+}
 
 const LINKEDIN_PAGE = /^\/(company|showcase|school|in)\/([\w%.-]{1,100})(?:\/|$)/i
 
@@ -19,24 +29,28 @@ export function accountOf(url: string): Pick<Account, 'site' | 'handle'> | undef
     const page = pathname.match(LINKEDIN_PAGE)
     return page ? { site: 'linkedin', handle: `${page[1].toLowerCase()}/${page[2].toLowerCase()}` } : undefined
   }
+  const web = webPage(hostname)
+  if (web) return { site: 'web', handle: web.page }
   const target = getWatchTarget(url)
   return target?.site === 'x' || target?.site === 'instagram' || target?.site === 'reddit' ? { site: target.site, handle: target.handle } : undefined
 }
 
 export const accountKey = ({ site, handle }: Pick<Account, 'site' | 'handle'>) => `${site}:${handle.toLowerCase()}`
 
-export const accountName = ({ site, handle, name }: Pick<Account, 'site' | 'handle' | 'name'>) => name || (site === 'linkedin' ? handle.split('/')[1] : site === 'reddit' ? handle : `@${handle}`)
+export const accountName = ({ site, handle, name }: Pick<Account, 'site' | 'handle' | 'name'>) => name || (site === 'web' ? (webPage(new URL(handle).hostname)?.name ?? handle) : site === 'linkedin' ? handle.split('/')[1] : site === 'reddit' ? handle : `@${handle}`)
 
 /** Where its posts are, on the site itself. */
 export function accountPage({ site, handle }: Pick<Account, 'site' | 'handle'>): string {
+  if (site === 'web') return handle
   if (site === 'x') return `https://x.com/${handle}`
   if (site === 'instagram') return `https://www.instagram.com/${handle}/`
   if (site === 'reddit') return watchProfileUrl({ site, handle })
   return `https://www.linkedin.com/${handle}/${handle.startsWith('in/') ? 'recent-activity/all' : 'posts'}/`
 }
 
-/** The page the site makes for showing the account elsewhere. The manifest lets only these two hosts be framed. */
+/** The page the site makes for showing the account elsewhere. The manifest lets only these hosts be framed. */
 export function accountEmbed({ site, handle }: Pick<Account, 'site' | 'handle'>): string | undefined {
+  if (site === 'web') return handle
   if (site === 'x') return `https://syndication.twitter.com/srv/timeline-profile/screen-name/${encodeURIComponent(handle)}`
   if (site === 'instagram') return `https://www.instagram.com/${encodeURIComponent(handle)}/embed/`
   return undefined
@@ -61,7 +75,7 @@ export interface Person {
   accounts: Account[]
 }
 
-const SITE_ORDER = Object.keys(ACCOUNT_SITES)
+const SITE_ORDER: string[] = ['web', 'x', 'instagram', 'linkedin', 'reddit']
 
 export function peopleOf(accounts: Account[]): Person[] {
   const people = new Map<string, Person>()

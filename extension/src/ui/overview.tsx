@@ -1,14 +1,15 @@
 /** The overview: a card for everyone on X, Instagram, LinkedIn and Reddit, and the latest from the feeds beside them. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ACCOUNT_SITES, accountEmbed, accountKey, accountPage, peopleOf, type Person } from '../shared/accounts'
-import { addPack, AI_ACCOUNTS, AI_PACKS, packAccounts } from '../shared/ai-list'
 import { sourceName } from '../shared/links'
 import { isUnread } from '../shared/posts-db'
 import { updateState } from '../shared/store'
 import type { Account, AccountSite, State, StoredPost } from '../shared/types'
 import { openSite, type Here, type Show } from './actions'
+import { AccountPacks } from './discover'
 import { Icon, IconButton } from './parts'
 import { splitText } from './post'
+import { SocialStrip } from './social'
 import { formatPostAge } from '@/lib/watch/posts'
 
 type Filter = { site?: AccountSite | 'feeds'; list?: string }
@@ -27,11 +28,11 @@ interface Props {
   hidden: boolean
   onOpenPost: (post: StoredPost) => void
   onFeed: () => void
+  onDiscover: () => void
 }
 
-export function Overview({ state, posts, here, show, hidden, onOpenPost, onFeed }: Props) {
+export function Overview({ state, posts, here, show, hidden, onOpenPost, onFeed, onDiscover }: Props) {
   const [filter, setFilter] = useState<Filter>({})
-  const [adding, setAdding] = useState(false)
   const { accounts, sources } = state
   const people = useMemo(() => peopleOf(accounts), [accounts])
   const named = [...new Set(people.flatMap(({ list }) => list ?? []))]
@@ -51,11 +52,12 @@ export function Overview({ state, posts, here, show, hidden, onOpenPost, onFeed 
 
   return (
     <section class="overview" aria-labelledby="overview-title" hidden={hidden}>
+      <SocialStrip state={state} here={here} show={show} />
       <header class="overview-head">
         <div class="overview-title">
-          <h2 id="overview-title">Overview</h2>
+          <h2 id="overview-title">People and companies</h2>
           {accounts.length > 0 && (
-            <button type="button" class="link-button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            <button type="button" class="link-button" onClick={onDiscover}>
               <Icon name="plus" /> Add accounts
             </button>
           )}
@@ -77,7 +79,7 @@ export function Overview({ state, posts, here, show, hidden, onOpenPost, onFeed 
         )}
       </header>
 
-      {(!accounts.length || adding) && <Packs accounts={accounts} onAdded={() => setAdding(false)} />}
+      {!accounts.length && <Welcome state={state} show={show} />}
       {accounts.some(accountEmbed) && (!site || site === 'x' || site === 'instagram') && (
         <p class="quiet overview-note">X and Instagram limit how often posts load. If a card says “Rate limit exceeded” or “refused to connect”, wait a few minutes and load it again.</p>
       )}
@@ -213,44 +215,13 @@ function PersonCard({ person, site, hidden, here, show }: { person: Person; site
   )
 }
 
-const PACKS = [
-  { title: 'Everyone on AI', about: 'All the lists below', accounts: AI_ACCOUNTS },
-  ...AI_PACKS.map((pack) => ({
-    title: pack.list,
-    about: `${pack.names.slice(0, 3).map(([name]) => name).join(', ')} and ${pack.names.length - 3} more`,
-    accounts: packAccounts(pack),
-  })),
-]
-
-function Packs({ accounts, onAdded }: { accounts: Account[]; onAdded: () => void }) {
-  const listed = new Set(accounts.filter(({ list }) => list).map(accountKey))
+function Welcome({ state, show }: { state: State; show: Show }) {
   return (
     <div class="first-run">
-      <h3>{accounts.length ? 'Add accounts' : 'See everyone in one place'}</h3>
-      <p>Paste a link to a profile on X, Instagram, LinkedIn or Reddit in the box at the top, or start with a list. Each name gets a card: posts on X and Instagram show in it, and those on LinkedIn and Reddit open next to Synora.</p>
-      <ul>
-        {PACKS.map((pack) => {
-          const has = pack.accounts.every((account) => listed.has(accountKey(account)))
-          return (
-            <li key={pack.title}>
-              <button
-                type="button"
-                class="pack"
-                disabled={has}
-                onClick={() => {
-                  void updateState('accounts', (all) => addPack(all, pack.accounts))
-                  onAdded()
-                }}
-              >
-                <strong>{pack.title}</strong>
-                <span class="quiet">{pack.about}</span>
-                <span class="add">{has ? 'Added' : `Add ${peopleOf(pack.accounts).length} names`}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      <p class="quiet">X and Instagram load inside this page, so they see your visit as they do on their own sites, signed in if you are.</p>
+      <h3>See everyone in one place</h3>
+      <p>Start with a list, or paste a link to a profile on X, Instagram, LinkedIn or Reddit in the box at the top. Each name gets a card: posts on X and Instagram show in it, and those on LinkedIn and Reddit open next to Synora.</p>
+      <AccountPacks accounts={state.accounts} show={show} />
+      <p class="quiet">X, Instagram and Staying Ahead load inside this page, so they see your visit as they do on their own sites, signed in if you are.</p>
     </div>
   )
 }

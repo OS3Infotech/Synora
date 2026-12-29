@@ -10,6 +10,7 @@ export const DEFAULT_SITES: SiteLink[] = [
   site('instagram', 'Instagram', 'https://www.instagram.com/'),
   site('reddit', 'Reddit', 'https://www.reddit.com/'),
   site('whatsapp', 'WhatsApp', 'https://web.whatsapp.com/'),
+  site('stayingahead', 'Staying Ahead AI', 'https://stayingahead.ai/daily-ai-updates'),
   site('chatgpt', 'ChatGPT', 'https://chatgpt.com/'),
   site('claude', 'Claude', 'https://claude.ai/'),
   site('gemini', 'Gemini', 'https://gemini.google.com/'),
@@ -34,7 +35,6 @@ export const MORE_SITES: SiteLink[] = [
   site('grok', 'Grok', 'https://grok.com/'),
   site('copilot', 'Copilot', 'https://copilot.microsoft.com/'),
   site('huggingface', 'Hugging Face', 'https://huggingface.co/'),
-  site('stayingahead', 'Staying Ahead AI', 'https://stayingahead.ai/daily-ai-updates'),
   site('medium', 'Medium', 'https://medium.com/'),
   site('substack', 'Substack', 'https://substack.com/home'),
 ]
@@ -52,15 +52,13 @@ export const STARTER_WORKSPACES: Omit<Workspace, 'id'>[] = [
 
 export interface StarterPack {
   topic: string
-  about: string
   links: { name: string; url: string }[]
 }
 
-/** Feeds to start with. Every address was seen to answer with a feed in December 2026. */
+/** Topics to start with. Every address was seen to answer with a feed in December 2026 (tests/chrome/feeds.ts looks again). */
 export const STARTER_PACKS: StarterPack[] = [
   {
     topic: 'AI',
-    about: 'OpenAI, DeepMind, Hugging Face, Latent Space, Import AI',
     links: [
       { name: 'OpenAI News', url: 'https://openai.com/news/rss.xml' },
       { name: 'Google DeepMind', url: 'https://deepmind.google/blog/rss.xml' },
@@ -70,21 +68,109 @@ export const STARTER_PACKS: StarterPack[] = [
     ],
   },
   {
+    topic: 'AI research',
+    links: [
+      { name: 'Google Research', url: 'https://research.google/blog/rss/' },
+      { name: 'Microsoft Research', url: 'https://www.microsoft.com/en-us/research/feed/' },
+      { name: 'Berkeley AI Research', url: 'https://bair.berkeley.edu/blog/feed.xml' },
+      { name: 'MIT News on AI', url: 'https://news.mit.edu/rss/topic/artificial-intelligence2' },
+    ],
+  },
+  {
+    topic: 'AI writers',
+    links: [
+      { name: 'One Useful Thing', url: 'https://www.oneusefulthing.org/feed' },
+      { name: 'Interconnects', url: 'https://www.interconnects.ai/feed' },
+      { name: 'Ahead of AI', url: 'https://magazine.sebastianraschka.com/feed' },
+      { name: 'Simon Willison', url: 'https://simonwillison.net/atom/everything/' },
+    ],
+  },
+  {
     topic: 'Tech',
-    about: 'TechCrunch, MIT Technology Review, GitHub, Smashing Magazine',
     links: [
       { name: 'TechCrunch', url: 'https://techcrunch.com/feed/' },
       { name: 'MIT Technology Review', url: 'https://www.technologyreview.com/feed/' },
-      { name: 'The GitHub Blog', url: 'https://github.blog/feed/' },
-      { name: 'Smashing Magazine', url: 'https://www.smashingmagazine.com/feed/' },
+      { name: 'The Verge', url: 'https://www.theverge.com/rss/index.xml' },
+      { name: 'WIRED', url: 'https://www.wired.com/feed/rss' },
+    ],
+  },
+  {
+    topic: 'Developers',
+    links: [
+      { name: 'Hacker News', url: 'https://news.ycombinator.com/rss' },
+      { name: 'The GitHub Blog', url: 'https://blog.github.com/feed/' },
+      { name: 'Stack Overflow Blog', url: 'https://stackoverflow.blog/feed/' },
+      { name: 'DEV Community', url: 'https://dev.to/feed' },
+    ],
+  },
+  {
+    topic: 'Cloud',
+    links: [
+      { name: 'AWS News', url: 'https://aws.amazon.com/blogs/aws/feed/' },
+      { name: 'Google Cloud', url: 'https://cloudblog.withgoogle.com/rss/' },
+      { name: 'Microsoft Azure', url: 'https://azure.microsoft.com/en-us/blog/feed/' },
+      { name: 'Kubernetes', url: 'https://kubernetes.io/feed.xml' },
+    ],
+  },
+  {
+    topic: 'Security',
+    links: [
+      { name: 'BleepingComputer', url: 'https://www.bleepingcomputer.com/feed/' },
+      { name: 'Krebs on Security', url: 'https://krebsonsecurity.com/feed/' },
+      { name: 'Schneier on Security', url: 'https://www.schneier.com/feed/atom/' },
+    ],
+  },
+  {
+    topic: 'Startups',
+    links: [
+      { name: 'Y Combinator', url: 'https://www.ycombinator.com/blog/rss' },
+      { name: 'YourStory', url: 'https://yourstory.com/feed' },
+      { name: 'Inc42', url: 'https://inc42.com/feed/' },
+    ],
+  },
+  {
+    topic: 'Business',
+    links: [
+      { name: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
+      { name: 'CNBC', url: 'https://www.cnbc.com/id/10001147/device/rss/rss.html' },
+    ],
+  },
+  {
+    topic: 'India',
+    links: [
+      { name: 'The Hindu', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
+      { name: 'Mint', url: 'https://www.livemint.com/rss/news' },
     ],
   },
   {
     topic: 'News',
-    about: 'Al Jazeera, NPR',
     links: [
       { name: 'Al Jazeera', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
       { name: 'NPR News', url: 'https://feeds.npr.org/1001/rss.xml' },
+      { name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+    ],
+  },
+  {
+    topic: 'Science',
+    links: [
+      { name: 'NASA', url: 'https://www.nasa.gov/feed/' },
+      { name: 'Quanta Magazine', url: 'https://www.quantamagazine.org/feed/' },
+      { name: 'ScienceDaily', url: 'https://www.sciencedaily.com/rss/all.xml' },
+    ],
+  },
+  {
+    topic: 'Design',
+    links: [
+      { name: 'Smashing Magazine', url: 'https://www.smashingmagazine.com/feed/' },
+      { name: 'CSS-Tricks', url: 'https://css-tricks.com/feed/' },
+      { name: 'UX Collective', url: 'https://uxdesign.cc/feed' },
+    ],
+  },
+  {
+    topic: 'Sport',
+    links: [
+      { name: 'BBC Sport', url: 'https://feeds.bbci.co.uk/sport/rss.xml' },
+      { name: 'ESPNcricinfo', url: 'https://www.cricinfo.com/rss/content/story/feeds/0.xml' },
     ],
   },
 ]

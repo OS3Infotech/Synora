@@ -115,6 +115,10 @@ export const AI_PACKS: AccountPack[] = [
     ],
   },
   {
+    list: 'AI news',
+    names: [['Staying Ahead', { web: 'https://stayingahead.ai/daily-ai-updates', x: 'VaibhavSisinty', instagram: 'vaibhavsisinty', linkedin: 'in/vaibhavsisinty' }]],
+  },
+  {
     list: 'Communities',
     names: [
       ['r/LocalLLaMA', { reddit: 'r/LocalLLaMA' }],

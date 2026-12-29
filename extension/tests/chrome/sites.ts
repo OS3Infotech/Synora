@@ -83,6 +83,7 @@ export function serve(tls: { key: string; cert: string }) {
     fetch(request) {
       const host = (request.headers.get('host') ?? '').replace(/:\d+$/, '')
       const { pathname } = new URL(request.url)
+      if (host === 'stayingahead.ai') return new Response('<!doctype html><title>News</title><body style="margin:16px;font:15px system-ui;background:#fff;color:#111"><h1>Made-up website</h1><p>Its news of the day.</p>', { headers: { 'content-type': 'text/html; charset=utf-8' } })
       if (host === 'syndication.twitter.com' || host === 'www.instagram.com') return new Response(embedOf(host, pathname), { headers: { 'content-type': 'text/html; charset=utf-8' } })
       const name = host.split('.')[0]
       const hue = HUES[name] ?? 0

@@ -1,25 +1,26 @@
 import { render } from 'preact'
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
 import { watchSiteLabels } from '@/lib/watch/types'
-import { classifyLink, hostLabel, makeSource, sourceName, sourceOrigins, sourcePage, withTwins } from '../shared/links'
+import { hostLabel, sourceName, sourceOrigins, sourcePage, withTwins } from '../shared/links'
 import { ask } from '../shared/messages'
 import { askOrigins, missingOrigins, releaseOrigins } from '../shared/permissions'
 import { isUnread, setSaved } from '../shared/posts-db'
-import { STARTER_PACKS, type StarterPack } from '../shared/sites'
 import { postsChanged, updateState } from '../shared/store'
 import type { Source, State, StoredPost } from '../shared/types'
 import { openSite, PROBLEMS, type Here } from './actions'
 import { CommandBar } from './command-bar'
 import { Digest } from './digest'
+import { Discover, TopicPacks } from './discover'
 import { matchesPost, wordsOf } from './find'
 import { useData, type Data } from './hooks'
+import { wear } from './look'
 import { Overview } from './overview'
-import { DataNote, Icon, IconButton, Notice, plural, SiteMark, type NoticeContent } from './parts'
+import { DataNote, Icon, IconButton, Notice, plural, SiteMark, type IconName, type NoticeContent } from './parts'
 import { dayLabel, Post } from './post'
 import { Settings } from './settings'
 import { SiteShelf, WorkspaceShelf } from './shelves'
 
-type View = { kind: 'overview' } | { kind: 'sites' } | { kind: 'all' } | { kind: 'unread' } | { kind: 'saved' } | { kind: 'topic'; topic: string } | { kind: 'source'; key: string }
+type View = { kind: 'overview' } | { kind: 'discover' } | { kind: 'sites' } | { kind: 'all' } | { kind: 'unread' } | { kind: 'saved' } | { kind: 'topic'; topic: string } | { kind: 'source'; key: string }
 
 const PAGE = 40
 
@@ -105,6 +106,8 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
   const [checking, setChecking] = useState(false)
   const missing = useMissingOrigins(sources, status)
 
+  useEffect(() => wear(settings), [settings.look, settings.accent])
+
   // Good news goes by itself; a problem, or a notice with something to press, stays.
   useEffect(() => {
     if (notice?.tone !== 'good' || notice.actions?.length) return
@@ -150,7 +153,7 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
   const onFilter = useCallback((words: string) => {
     setQuery(words)
     setLimit(PAGE)
-    if (words) setView((now) => (now.kind === 'overview' || now.kind === 'sites' ? { kind: 'all' } : now))
+    if (words) setView((now) => (now.kind === 'overview' || now.kind === 'discover' || now.kind === 'sites' ? { kind: 'all' } : now))
   }, [])
 
   const refresh = useCallback(async () => {
@@ -192,13 +195,14 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
   useFeedKeys(keys)
 
   const source = current.kind === 'source' ? byKey.get(current.key) : undefined
-  const isFeed = current.kind !== 'overview' && current.kind !== 'sites'
+  const isFeed = current.kind !== 'overview' && current.kind !== 'discover' && current.kind !== 'sites'
   const title =
     current.kind === 'all' || !isFeed ? 'Feed' : current.kind === 'unread' ? 'Unread' : current.kind === 'saved' ? 'Saved' : current.kind === 'topic' ? current.topic : sourceName(source!, status[source!.key])
 
-  const navItem = (to: View, label: string, count?: number) => (
+  const navItem = (to: View, label: string, count?: number, icon?: IconName) => (
     <li key={JSON.stringify(to)}>
       <button type="button" aria-current={sameView(to, current) ? 'page' : undefined} onClick={() => go(to)}>
+        {icon && <Icon name={icon} />}
         <span>{label}</span>
         {Boolean(count) && <span class="count">{count}</span>}
       </button>
@@ -213,18 +217,23 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
           <img src="/icons/48.png" alt="" width={24} height={24} /> Synora
         </h1>
         <ul>
-          {navItem({ kind: 'overview' }, 'Overview')}
-          {navItem({ kind: 'all' }, 'Feed')}
-          {navItem({ kind: 'unread' }, 'Unread', unread)}
-          {navItem({ kind: 'saved' }, 'Saved', saved.length)}
-          {navItem({ kind: 'sites' }, 'Sites')}
+          {navItem({ kind: 'overview' }, 'Overview', undefined, 'overview')}
+          {navItem({ kind: 'all' }, 'Feed', undefined, 'feed')}
+          {navItem({ kind: 'unread' }, 'Unread', unread, 'unread')}
+          {navItem({ kind: 'saved' }, 'Saved', saved.length, 'bookmark')}
+          {navItem({ kind: 'discover' }, 'Discover', undefined, 'discover')}
+          {navItem({ kind: 'sites' }, 'Sites', undefined, 'sites')}
         </ul>
-        {topics.length > 0 && (
-          <>
-            <h2>Topics</h2>
-            <ul>{topics.map((topic) => navItem({ kind: 'topic', topic }, topic, sources.reduce((sum, item) => sum + (item.topic === topic ? (unreadBySource.get(item.key) ?? 0) : 0), 0)))}</ul>
-          </>
-        )}
+        <h2>Topics</h2>
+        <ul>
+          {topics.map((topic) => navItem({ kind: 'topic', topic }, topic, sources.reduce((sum, item) => sum + (item.topic === topic ? (unreadBySource.get(item.key) ?? 0) : 0), 0)))}
+          <li>
+            <button type="button" class="rail-add" onClick={() => go({ kind: 'discover' })}>
+              <Icon name="plus" />
+              <span>Add topics</span>
+            </button>
+          </li>
+        </ul>
         {sources.length > 0 && (
           <>
             <h2>Sources</h2>
@@ -275,7 +284,10 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
           hidden={current.kind !== 'overview'}
           onOpenPost={(post) => void open(post)}
           onFeed={() => go({ kind: 'all' })}
+          onDiscover={() => go({ kind: 'discover' })}
         />
+
+        {current.kind === 'discover' && <Discover state={state} show={setNotice} />}
 
         {current.kind === 'sites' && (
           <>
@@ -314,7 +326,7 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
 
             {source && <SourceDetails source={source} data={data} here={here} show={setNotice} onGone={() => go({ kind: 'all' })} />}
 
-            {!sources.length && current.kind !== 'saved' && <FirstRun show={setNotice} />}
+            {!sources.length && current.kind !== 'saved' && <FirstRun state={state} show={setNotice} />}
             {sources.length > 0 && !shown.length && (
               <p class="empty">
                 {query
@@ -402,46 +414,14 @@ function SourceDetails({ source, data, here, show, onGone }: { source: Source; d
   )
 }
 
-function FirstRun({ show }: { show: (notice: NoticeContent | undefined) => void }) {
-  const followPack = async (pack: StarterPack) => {
-    const links = pack.links.flatMap(({ name, url }) => {
-      const link = classifyLink(url)
-      return link?.kind === 'feed' ? [{ name, link }] : []
-    })
-    if (!(await askOrigins(links.flatMap(({ link }) => link.origins)))) {
-      show({ tone: 'problem', text: `Chrome has to let Synora read these sites before their posts can show.`, actions: [{ label: 'Ask again', run: () => void followPack(pack) }] })
-      return
-    }
-    show({ tone: 'busy', text: `Reading ${plural(links.length, 'source')} on ${pack.topic}…` })
-    // They are followed first and read together, so one that does not answer keeps none of the others waiting.
-    const added = links.map(({ name, link }) => makeSource(link.target, { name, topic: pack.topic }))
-    await updateState('sources', (sources) => [...sources, ...added.filter(({ key }) => !sources.some((item) => item.key === key))])
-    try {
-      await ask('check', { keys: added.map(({ key }) => key) })
-      show({ tone: 'good', text: `Following ${plural(added.length, 'source')} on ${pack.topic}.` })
-    } catch {
-      show({ tone: 'problem', text: 'The sources were added, but the first check did not finish. Use Check now to try again.' })
-    }
-  }
+function FirstRun({ state, show }: { state: State; show: (notice: NoticeContent | undefined) => void }) {
   return (
     <div class="first-run">
       <h3>Fill your feed</h3>
       <p>
-        Paste a link in the box at the top. Blogs, newsletters, Medium, Substack, WordPress, Bluesky and Mastodon show their posts here. Links to X, Instagram, LinkedIn and
-        Reddit accounts go on the overview, and other big sites are kept under Sites.
+        Pick the topics you care about. Or paste a link in the box at the top: blogs, newsletters, Medium, Substack, WordPress, Bluesky and Mastodon show their posts here.
       </p>
-      <p>Or start with a set. Chrome asks once for all of its sites.</p>
-      <ul>
-        {STARTER_PACKS.map((pack) => (
-          <li key={pack.topic}>
-            <button type="button" class="pack" onClick={() => void followPack(pack)}>
-              <strong>{pack.topic}</strong>
-              <span class="quiet">{pack.about}</span>
-              <span class="add">Follow {plural(pack.links.length, 'source')}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <TopicPacks state={state} show={show} />
       <p class="quiet">
         <DataNote />
       </p>
