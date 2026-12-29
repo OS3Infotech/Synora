@@ -7,7 +7,7 @@ import { isUnread } from '../shared/posts-db'
 import type { StoredPost } from '../shared/types'
 import { followLink, saveLink, type Here } from './actions'
 import { useData, useOpenNow, usePermission, type Data } from './hooks'
-import { Icon, IconButton, Notice, plural, SiteMark, type NoticeContent } from './parts'
+import { Icon, IconButton, Notice, plural, SiteMark, TabsNote, type NoticeContent } from './parts'
 import { SiteShelf, WorkspaceShelf } from './shelves'
 import { splitText } from './post'
 
@@ -21,13 +21,19 @@ export function SidePanel({ here }: { here: Here }) {
 /** Follow or keep the page beside the panel. */
 function ThisPage({ here, show }: { here: Here; show: (notice: NoticeContent | undefined) => void }) {
   const [link, setLink] = useState<LinkKind>()
+  const [explaining, setExplaining] = useState(false)
+  const seesTabs = usePermission('tabs')
   useEffect(() => {
     // The page it was about is no longer the one in front.
-    const forget = () => setLink(undefined)
+    const forget = () => {
+      setLink(undefined)
+      setExplaining(false)
+    }
     chrome.tabs.onActivated.addListener(forget)
     return () => chrome.tabs.onActivated.removeListener(forget)
   }, [])
   const look = async () => {
+    setExplaining(false)
     if (!(await askPermission('tabs'))) {
       show({ tone: 'problem', text: 'Chrome has to let Synora see your tabs to know which page this is. You can paste its address on the home tab instead.' })
       return
@@ -37,9 +43,16 @@ function ThisPage({ here, show }: { here: Here; show: (notice: NoticeContent | u
     if (found) setLink(found)
     else show({ tone: 'problem', text: 'This page can’t be added.' })
   }
+  if (explaining) {
+    return (
+      <div class="this-page">
+        <TabsNote onContinue={() => void look()} onCancel={() => setExplaining(false)} />
+      </div>
+    )
+  }
   if (!link) {
     return (
-      <button type="button" class="button wide" onClick={() => void look()}>
+      <button type="button" class="button wide" onClick={() => (seesTabs ? void look() : setExplaining(true))}>
         <Icon name="plus" /> Add this page
       </button>
     )

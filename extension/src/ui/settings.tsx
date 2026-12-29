@@ -5,7 +5,7 @@ import { makeBackup, mergeImport, readBackup } from '../shared/backup'
 import { ANY_SITE, askOrigins, askPermission } from '../shared/permissions'
 import { readState, updateState } from '../shared/store'
 import type { OpenPosts, Settings as SettingsState } from '../shared/types'
-import { Dialog, plural } from './parts'
+import { DataNote, Dialog, plural } from './parts'
 import { usePermission } from './hooks'
 
 const intervalLabel = (minutes: number) => {
@@ -153,7 +153,9 @@ export function Settings({ settings, onClose }: { settings: SettingsState; onClo
 
       <section class="quiet">
         <h3>About</h3>
-        <p>Everything here is kept in this browser only. Synora has no account and no server yet.</p>
+        <p>
+          <DataNote />
+        </p>
         <p>
           Synora {chrome.runtime.getManifest().version}, © 2026 OS3 Infotech. Built on Nora by nonbili. Free software under the{' '}
           <a href="/LICENSE.txt" target="_blank">

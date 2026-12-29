@@ -13,7 +13,7 @@ import { CommandBar } from './command-bar'
 import { Digest } from './digest'
 import { matchesPost, wordsOf } from './find'
 import { useData, type Data } from './hooks'
-import { Icon, IconButton, Notice, plural, SiteMark, type NoticeContent } from './parts'
+import { DataNote, Icon, IconButton, Notice, plural, SiteMark, type NoticeContent } from './parts'
 import { dayLabel, Post } from './post'
 import { Settings } from './settings'
 import { SiteShelf, WorkspaceShelf } from './shelves'
@@ -408,6 +408,9 @@ function FirstRun({ show }: { show: (notice: NoticeContent | undefined) => void 
           </li>
         ))}
       </ul>
+      <p class="quiet">
+        <DataNote />
+      </p>
     </div>
   )
 }

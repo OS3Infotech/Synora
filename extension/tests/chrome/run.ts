@@ -433,6 +433,11 @@ if (run) {
     await shot(panel, '13-side-panel-light', true)
     await colours(panel, 'dark')
     await shot(panel, '14-side-panel-dark', true)
+    await colours(panel, 'light')
+    await click(panel, 'Add this page')
+    await says(panel, 'needs to see the titles and addresses of your open tabs')
+    await shot(panel, '18-side-panel-tabs-note', true)
+    await click(panel, 'Not now')
     return how
   })
 

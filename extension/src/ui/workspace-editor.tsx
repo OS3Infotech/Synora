@@ -4,7 +4,8 @@ import { askPermission } from '../shared/permissions'
 import { MORE_SITES } from '../shared/sites'
 import { updateState } from '../shared/store'
 import { genId, type SiteLink, type Workspace, type WorkspaceLayout } from '../shared/types'
-import { Arrangement, Dialog, IconButton, LAYOUT_NAMES, SiteMark } from './parts'
+import { Arrangement, Dialog, IconButton, LAYOUT_NAMES, SiteMark, TabsNote } from './parts'
+import { usePermission } from './hooks'
 
 const ABOUT: Record<WorkspaceLayout, string> = {
   split: 'Two sites share each tab, using Chrome’s Split View.',
@@ -27,6 +28,8 @@ export function WorkspaceEditor({ workspace, sites, icons, onClose }: Props) {
   const [panes, setPanes] = useState<Pane[]>(workspace?.sites ?? [])
   const [link, setLink] = useState('')
   const [problem, setProblem] = useState<string>()
+  const [explaining, setExplaining] = useState(false)
+  const seesTabs = usePermission('tabs')
 
   const add = (added: Pane[]) => {
     setProblem(undefined)
@@ -41,6 +44,7 @@ export function WorkspaceEditor({ workspace, sites, icons, onClose }: Props) {
   }
 
   const addOpenTabs = async () => {
+    setExplaining(false)
     if (!(await askPermission('tabs'))) return setProblem('Chrome has to let Synora see your open tabs for this. You can add the sites one by one instead.')
     const tabs = await chrome.tabs.query({ currentWindow: true })
     const found = tabs.flatMap((tab) => (/^https?:/.test(tab.url ?? '') ? [{ url: tab.url!, title: tab.title || hostLabel(tab.url!) }] : []))
@@ -127,10 +131,11 @@ export function WorkspaceEditor({ workspace, sites, icons, onClose }: Props) {
             <button type="button" class="button" onClick={addLink}>
               Add
             </button>
-            <button type="button" class="button" onClick={() => void addOpenTabs()}>
+            <button type="button" class="button" onClick={() => (seesTabs ? void addOpenTabs() : setExplaining(true))}>
               Use my open tabs
             </button>
           </div>
+          {explaining && <TabsNote onContinue={() => void addOpenTabs()} onCancel={() => setExplaining(false)} />}
           <div class="chips">
             {offered.map(({ id, title, url }) => (
               <button type="button" class="chip" key={id} onClick={() => add([{ title, url }])}>

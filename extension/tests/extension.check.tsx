@@ -110,6 +110,7 @@ describe('the feed', () => {
     web['https://blog.example/feed.xml'] = rss(item('1', 'Old news', Date.now() - 2 * day))
     await showHome()
     await says('Fill your feed')
+    await says('Synora contacts the sites you follow')
     await type('https://blog.example/feed.xml')
     expect(root.querySelector('[role=option]')!.textContent).toContain('Follow blog.example')
     enter()
@@ -345,6 +346,16 @@ describe('workspaces', () => {
   })
 })
 
+test('a workspace from the open tabs says why it needs them before Chrome asks', async () => {
+  await showHome()
+  await press('New')
+  await press('Use my open tabs')
+  await says('needs to see the titles and addresses of your open tabs')
+  await press('Not now')
+  await until(() => !root.querySelector('.tabs-note'))
+  expect(fake.prompts).toEqual([])
+})
+
 describe('the side panel', () => {
   test('goes back to a site that is open instead of opening it again', async () => {
     render(<panel.SidePanel here={{ windowId: fake.main.id }} />, root)
@@ -372,6 +383,10 @@ describe('the side panel', () => {
     render(<panel.SidePanel here={{ windowId: fake.main.id }} />, root)
     await fake.chrome.tabs.create({ url: 'https://www.linkedin.com/in/some-one/', windowId: fake.main.id })
     await press('Add this page')
+    // Synora says why first; Chrome asks only after that.
+    await says('needs to see the titles and addresses of your open tabs')
+    expect(fake.prompts).toEqual([])
+    await press('Continue')
     await says("LinkedIn posts can't show in the feed")
     expect(fake.prompts).toEqual([{ permissions: ['tabs'] }])
     await press('Save as a site')

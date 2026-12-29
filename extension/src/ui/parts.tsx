@@ -112,6 +112,31 @@ export const Notice = ({ tone, text, actions, onClose }: NoticeContent & { onClo
   </div>
 )
 
+/** What Synora keeps and what it contacts: the first screen and the settings say the same. */
+export const DataNote = () => (
+  <>
+    What you add is kept in this browser. Synora contacts the sites you follow to get posts and pictures, and has no account and no server.{' '}
+    <a href="https://github.com/OS3Infotech/Synora/blob/main/extension/PRIVACY.md" target="_blank" rel="noreferrer">
+      Privacy policy
+    </a>
+  </>
+)
+
+/** Says why Synora has to see the open tabs, before Chrome asks for it. Continue is the click Chrome wants for its question. */
+export const TabsNote = ({ onContinue, onCancel }: { onContinue: () => void; onCancel: () => void }) => (
+  <div class="tabs-note" role="group" aria-label="Seeing your open tabs">
+    <p>To do this, Synora needs to see the titles and addresses of your open tabs. They stay on this computer, and Synora keeps only the ones you save. Chrome asks you next.</p>
+    <div class="row">
+      <button type="button" class="button primary" onClick={onContinue}>
+        Continue
+      </button>
+      <button type="button" class="button" onClick={onCancel}>
+        Not now
+      </button>
+    </div>
+  </div>
+)
+
 /** The part of this screen that windows can be put in. */
 export const screenArea = (): Area => {
   const { availLeft = 0, availTop = 0, availWidth, availHeight } = window.screen as Screen & { availLeft?: number; availTop?: number }

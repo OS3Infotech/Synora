@@ -217,6 +217,8 @@ legend { padding: 0 0 8px; font-weight: 550; }
 .panel .sites { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .panel .sites .icon-button { opacity: 0.75; }
 .this-page { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+.tabs-note { display: flex; flex-direction: column; gap: 10px; }
+fieldset > .tabs-note { margin-top: 12px; }
 .open-now li { display: flex; align-items: center; border-radius: 8px; }
 .open-now li:hover { background: var(--sunk); }
 .open-now li[data-active] { background: var(--mint-soft); }
