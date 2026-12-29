@@ -84,6 +84,66 @@ Preset access to major world news sources:
 
 ---
 
+## Test the Chrome Extension
+
+Synora for Chrome is not in the Chrome Web Store yet. To try it, download the code, build it once and load it into Chrome. You need Chrome 123 or newer. Opening two sites side by side in one tab needs Chrome 155 or newer.
+
+### 1. Download the code
+
+On [this repository's page](https://github.com/OS3Infotech/Synora), click **Code > Download ZIP** and unzip it. You get a folder named `Synora-main`. Keep it, because Chrome runs the extension from there.
+
+### 2. Install Bun
+
+[Bun](https://bun.com/docs/installation) builds the extension. Skip this if `bun --version` already prints 1.2 or newer.
+
+Windows, in PowerShell:
+
+```powershell
+powershell -c "irm bun.sh/install.ps1|iex"
+```
+
+macOS or Linux, in a terminal:
+
+```bash
+curl -fsSL https://bun.com/install | bash
+```
+
+Then close the terminal and open a new one.
+
+### 3. Build the extension
+
+Open a terminal in the `Synora-main` folder, the one that has this README in it, and run:
+
+```bash
+cd extension
+bun install
+bun run build
+```
+
+This creates the folder `extension/dist`.
+
+### 4. Load it into Chrome
+
+1. Open `chrome://extensions` and turn on **Developer mode** at the top right.
+2. Click **Load unpacked** and choose the `extension/dist` folder. The `extension` folder itself does not load.
+3. The Synora tab opens. Click the puzzle icon in Chrome's toolbar and pin Synora.
+
+### 5. Check that it works
+
+- [ ] Under **Fill your feed**, click a starter set and allow access when Chrome asks. Posts appear in the feed.
+- [ ] Click a post. It opens beside the feed, or in a reading tab on older versions of Chrome.
+- [ ] Add a workspace and open it. Its sites open together.
+- [ ] Click the Synora icon in the toolbar. The side panel opens next to the page.
+- [ ] Paste a link to a blog in the box at the top and follow it.
+
+### Get a newer version
+
+Download the ZIP again and copy its files over the ones in the same `Synora-main` folder. Repeat step 3, then click the reload arrow on Synora's card in `chrome://extensions`. If you load it from a different folder, Chrome treats it as a new extension and it starts empty.
+
+See [extension/README.md](extension/README.md) for how the extension is put together.
+
+---
+
 ## How to Download & Install
 
 You can install Synora using official direct installers from the **[GitHub Releases Page](https://github.com/OS3Infotech/Synora/releases)**.
