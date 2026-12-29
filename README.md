@@ -90,11 +90,11 @@ Synora for Chrome is not in the Chrome Web Store yet. To try it, download the co
 
 ### 1. Download the code
 
-On [this repository's page](https://github.com/OS3Infotech/Synora), click **Code > Download ZIP** and unzip it. You get a folder named `Synora-main`. Keep it, because Chrome runs the extension from there.
+On [this repository's page](https://github.com/OS3Infotech/Synora), click **Code > Download ZIP** and unzip it. You get a folder named `Synora-main`. Keep it, because Chrome runs the extension from there. On Windows, **Extract All** can put that folder inside another one with the same name. Use the inner one.
 
 ### 2. Install Bun
 
-[Bun](https://bun.com/docs/installation) builds the extension. Skip this if `bun --version` already prints 1.2 or newer.
+[Bun](https://bun.com/docs/installation) builds the extension. If you already have it, run `bun upgrade` to get the current version and go to step 3.
 
 Windows, in PowerShell:
 
