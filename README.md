@@ -130,8 +130,10 @@ This creates the folder `extension/dist`.
 
 ### 5. Check that it works
 
-- [ ] On **Overview**, click **Everyone on AI**. Each card loads the latest posts from X as you scroll to it. Its **Instagram** button shows those posts, and **LinkedIn** and **Reddit** open theirs.
-- [ ] Open **Feed**. Under **Fill your feed**, click a starter set and allow access when Chrome asks. Posts appear in the feed.
+- [ ] On **Overview**, sign in to a site under **Your own feeds**, then click **Open feed**. It opens next to Synora.
+- [ ] Click **Everyone on AI**. Each card loads the latest posts from X as you scroll to it. Its **Instagram** button shows those posts, and **LinkedIn** and **Reddit** open theirs.
+- [ ] Open **Discover**, click a topic and allow access when Chrome asks. Its posts appear under **Feed**.
+- [ ] Open **Settings** and pick a colour.
 - [ ] Click a post. It opens beside the feed, or in a reading tab on older versions of Chrome.
 - [ ] Open **Sites**, add a workspace and open it. Its sites open together.
 - [ ] Click the Synora icon in the toolbar. The side panel opens next to the page.

@@ -384,6 +384,7 @@ describe('the overview', () => {
     await showHome(undefined, 'Overview')
     await chip('AI news')
     await until(() => cards().length === 1)
+    await until(() => frames().length === 1, 'its page')
     expect(frames()).toEqual(['https://stayingahead.ai/daily-ai-updates'])
   })
 
@@ -399,8 +400,11 @@ describe('the overview', () => {
     await press('Open all together')
     await until(() => ['https://x.com/home', 'https://www.linkedin.com/feed/'].every((url) => fake.main.tabs.some((item) => item.url === url)), 'both feeds')
     expect((await store.readState()).workspaces.filter(({ id }) => id === 'social-feeds')).toHaveLength(1)
+    await until(() => [...fake.groups.values()].some((group: any) => group.title === 'My social feeds'), 'their group')
+    await ask('closeWorkspace', { id: 'social-feeds' })
     await updateBack()
     await fake.chrome.tabs.remove(fake.main.tabs.filter(({ url }) => /x\.com|linkedin\.com/.test(url)).map(({ id }) => id).concat(tab.id))
+    fake.groups.clear()
   })
 
   test('takes a pasted profile, once, and lets it go', async () => {

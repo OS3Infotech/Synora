@@ -61,7 +61,10 @@ Rules it keeps:
   (`src/shared/accounts.ts`). Nothing is read from them. LinkedIn and Reddit have no such page, so their
   accounts open the real one. A name has one card for all its accounts, and a card loads only while it
   is in sight, because X limits how often its posts load.
-- The lists to start with are in `src/shared/ai-list.ts`: a line for each name.
+- The lists to start with are in `src/shared/ai-list.ts`: a line for each name. The topics are in
+  `src/shared/sites.ts`; `tests/chrome/feeds.ts` asks each of their feeds.
+- Someone's own feeds on X, LinkedIn, Instagram and Reddit open next to Synora, on the sites themselves
+  (`src/shared/socials.ts`). Synora does not read them: the sites offer no way to that an extension may use.
 - The feed reads RSS, Atom, Medium, Substack, WordPress, Bluesky and Mastodon. Other sites open as
   tabs. No page is read with the user's cookies, and no request pretends to be another browser.
 - Installing asks for nothing beyond alarms, storage and the side panel. Each source asks for its own
