@@ -6,16 +6,15 @@
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launch } from 'puppeteer-core'
+import { accountEmbed } from '../../src/shared/accounts'
+import { AI_ACCOUNTS } from '../../src/shared/ai-list'
 
 const work = join(import.meta.dir, '..', '..', 'chrome-test', 'live')
 await rm(work, { recursive: true, force: true })
 await mkdir(work, { recursive: true })
 
-const EMBEDS = [
-  'https://www.instagram.com/openai/embed/',
-  'https://syndication.twitter.com/srv/timeline-profile/screen-name/OpenAI',
-  'https://syndication.twitter.com/srv/timeline-profile/screen-name/AnthropicAI',
-]
+// Every Instagram account of the list, and a few of X, which answers only so many.
+const EMBEDS = AI_ACCOUNTS.filter(({ site }, index) => site === 'instagram' || (site === 'x' && index < 6)).map((account) => accountEmbed(account)!)
 await Bun.write(
   join(work, 'manifest.json'),
   JSON.stringify({
@@ -49,9 +48,9 @@ const target = await browser.waitForTarget((item) => item.type() === 'service_wo
 const page = await browser.newPage()
 page.on('console', (message) => console.log('  console:', message.text().slice(0, 300)))
 await page.goto(`chrome-extension://${new URL(target.url()).host}/page.html`)
-await Bun.sleep(12_000)
+await Bun.sleep(25_000)
 for (const frame of page.frames().slice(1)) {
-  const text = await frame.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 300)).catch((error) => `cannot be read: ${error}`)
+  const text = await frame.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 160)).catch((error) => `cannot be read: ${error}`)
   console.log('FRAME', frame.url(), '\n     ', text)
 }
 await browser.close()

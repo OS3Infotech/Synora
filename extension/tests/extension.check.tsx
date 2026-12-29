@@ -22,6 +22,15 @@ Object.defineProperty(page.navigator, 'locks', {
   },
 })
 
+// There is no layout here, so everything counts as in sight.
+scope.IntersectionObserver = class {
+  constructor(private seen: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    this.seen([{ isIntersecting: true }])
+  }
+  disconnect() {}
+}
+
 const options: Options = { splitView: true, allow: true }
 const fake = fakeChrome(options)
 scope.chrome = fake.chrome
@@ -136,11 +145,11 @@ describe('the feed', () => {
 
   test('a link to a social profile says so, and is kept as a site', async () => {
     await showHome()
-    await type('https://www.reddit.com/r/LocalLLaMA/')
-    expect(root.querySelector('[role=option]')!.textContent).toContain("Reddit posts can't show in the feed")
+    await type('https://www.tiktok.com/@nasa')
+    expect(root.querySelector('[role=option]')!.textContent).toContain("TikTok posts can't show in the feed")
     enter()
-    await says('Saved r/LocalLLaMA · Reddit. It opens in one click from Sites.')
-    expect((await store.readState()).sites.at(-1)).toMatchObject({ title: 'r/LocalLLaMA · Reddit', url: 'https://www.reddit.com/r/LocalLLaMA/' })
+    await says('Saved @nasa · TikTok. It opens in one click from Sites.')
+    expect((await store.readState()).sites.at(-1)).toMatchObject({ title: '@nasa · TikTok', url: 'https://www.tiktok.com/@nasa' })
     expect(fake.prompts).toEqual([])
   })
 
@@ -284,39 +293,60 @@ describe('the feed', () => {
 
 describe('the overview', () => {
   const cards = () => [...root.querySelectorAll<HTMLElement>('.card')].filter((card) => !card.hidden)
-  const frames = () => cards().flatMap((card) => card.querySelector('iframe')?.getAttribute('src') ?? [])
+  const card = (name: string) => cards().find((item) => item.querySelector('h3')!.title === name)!
+  const frames = () => cards().flatMap((item) => [...item.querySelectorAll('iframe')].filter((frame) => !frame.hidden).map((frame) => frame.getAttribute('src')))
+  const chip = async (name: string) => (await until(() => [...root.querySelectorAll<HTMLElement>('.chip')].find((el) => label(el) === name), `the filter ${name}`)).click()
 
-  test('is the first thing shown, and starts with the AI companies in one click', async () => {
+  test('is the first thing shown, and starts with a list in one click', async () => {
     render(<home.Home here={{ windowId: fake.main.id }} />, root)
     await until(() => root.querySelector('.overview:not([hidden])'), 'the overview')
     await press(/^AI companies/)
-    await until(() => frames().length === 7, 'the frames')
-    expect(frames()).toContain('https://www.instagram.com/anthropicai/embed/')
+    await until(() => frames().length === 18, 'the frames')
     expect(frames()).toContain('https://syndication.twitter.com/srv/timeline-profile/screen-name/OpenAI')
     // The sites are shown as they are: Synora asks for no access to them.
     expect(fake.prompts).toEqual([])
-    // LinkedIn can't be shown, and says so; the feed is there with the others.
-    expect(cards().filter((card) => card.textContent!.includes('LinkedIn doesn’t let other pages'))).toHaveLength(3)
-    expect(cards().some((card) => card.textContent!.includes('Blogs and newsletters'))).toBe(true)
+    expect(cards()[0].textContent).toContain('Blogs and newsletters')
   })
 
-  test('is narrowed to one site and one company, and keeps its frames meanwhile', async () => {
+  test('has one card for a name, with each of its accounts a click away', async () => {
     await showHome(undefined, 'Overview')
-    const frame = await until(() => root.querySelector('iframe'))
-    await press('Instagram')
-    await until(() => frames().length === 4 && cards().length === 4)
-    await press('Anthropic')
-    await until(() => frames().length === 2)
-    await press('Everyone')
-    await press('All sites')
-    await until(() => frames().length === 7)
+    const frame = await until(() => card('OpenAI')?.querySelector('iframe'))
+    await press('OpenAI on Instagram')
+    await until(() => frames().includes('https://www.instagram.com/openai/embed/'))
+    expect(frames()).toHaveLength(18)
+    await press('OpenAI on LinkedIn')
+    await until(() => card('OpenAI').textContent!.includes('LinkedIn doesn’t let other pages show these posts'))
+    // Going back to one that was loaded does not load it again.
+    await press('OpenAI on X')
+    await until(() => frames().length === 18)
+    expect([...card('OpenAI').querySelectorAll('iframe')].find((item) => !item.hidden)).toBe(frame)
+  })
+
+  test('takes the other lists, and is narrowed to one site and one list', async () => {
+    await showHome(undefined, 'Overview')
+    await press('Add accounts')
+    await press(/^Everyone on AI/)
+    await until(() => cards().length === 81)
+    await chip('Instagram')
+    await until(() => cards().length === 20 && frames().length === 20)
+    expect(frames().every((src) => src!.startsWith('https://www.instagram.com/'))).toBe(true)
+    await chip('Leaders')
+    await until(() => cards().length === 1)
+    await chip('All sites')
+    await until(() => cards().length === 17)
+    await chip('Reddit')
+    await chip('Everyone')
+    await until(() => cards().length === 9)
+    await chip('All sites')
+    const frame = card('OpenAI').querySelector('iframe')
     await press('Feed')
     await until(() => root.querySelector<HTMLElement>('.overview')!.hidden)
     await press('Overview')
-    expect(root.querySelector('iframe')).toBe(frame)
+    expect(card('OpenAI').querySelector('iframe')).toBe(frame)
   })
 
   test('takes a pasted profile, once, and lets it go', async () => {
+    const before = (await store.readState()).accounts.length
     await showHome(undefined, 'Overview')
     await type('https://www.instagram.com/nasa/')
     expect(root.querySelector('[role=option]')!.textContent).toContain('Show @nasa · Instagram on the overview')
@@ -326,15 +356,18 @@ describe('the overview', () => {
     await type('instagram.com/NASA')
     enter()
     await says('is already on the overview.')
-    await press('Remove @nasa on Instagram')
+    await chip('Others')
+    await until(() => cards().length === 1)
+    await press('Remove @nasa')
     await until(() => !frames().includes('https://www.instagram.com/nasa/embed/'))
-    expect((await store.readState()).accounts).toHaveLength(10)
+    expect((await store.readState()).accounts).toHaveLength(before)
   })
 
-  test('opens a company’s LinkedIn posts beside Synora', async () => {
+  test('opens posts on LinkedIn beside Synora', async () => {
     const tab = await fake.chrome.tabs.create({ url: 'chrome-extension://synora/home.html', windowId: fake.main.id })
     await showHome(tab.id, 'Overview')
-    ;(await until(() => cards().find((card) => card.dataset.site === 'linkedin')?.querySelector<HTMLElement>('.card-note button'))).click()
+    await chip('LinkedIn')
+    ;(await until(() => card('OpenAI')?.querySelector<HTMLElement>('.card-note button'))).click()
     const posts = await until(() => fake.main.tabs.find(({ url }) => url === 'https://www.linkedin.com/company/openai/posts/'))
     expect(posts.splitViewId).toBe(fake.main.tabs.find(({ id }) => id === tab.id)!.splitViewId)
     await fake.chrome.tabs.remove([posts.id, tab.id])

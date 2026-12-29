@@ -142,6 +142,8 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .overview { display: flex; flex-direction: column; gap: 16px; }
 .overview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
 .overview-head h2 { font-size: 20px; font-weight: 680; letter-spacing: -0.01em; }
+.overview-title { display: flex; align-items: center; gap: 14px; }
+.overview-note { font-size: 13px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
 .card { display: flex; flex-direction: column; min-width: 0; height: 520px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); overflow: hidden; }
@@ -150,7 +152,11 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .card h3 .quiet { margin-inline-start: 8px; font-weight: 450; font-size: 13px; }
 /* The sites draw their posts on white, whatever the colours here. */
 .card iframe { flex: 1; width: 100%; border: 0; background: #fff; color-scheme: light; }
-.card[data-site='linkedin'] { height: auto; }
+.card[data-compact] { height: auto; }
+.card-sites { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.card-sites button { min-height: 28px; padding: 0 8px; border-radius: 6px; font-size: 13px; }
+.card-sites button:hover { background: var(--sunk); }
+.card-sites button[aria-pressed='true'] { background: var(--mint-soft); font-weight: 600; }
 .card-note { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px; }
 .headlines { flex: 1; overflow-y: auto; }
 .headlines li + li { border-top: 1px solid var(--line); }

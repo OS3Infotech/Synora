@@ -1,5 +1,6 @@
 /** One box for everything: a link to follow or keep, or words to find a site, a workspace or a post by. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { accountEmbed } from '../shared/accounts'
 import { classifyLink, hostLabel, sourceName } from '../shared/links'
 import { MORE_SITES, SEARCH_ELSEWHERE } from '../shared/sites'
 import type { State, StoredPost } from '../shared/types'
@@ -36,7 +37,7 @@ export function linkOptions(input: string, here: Here, show: Show): Option[] | u
             {
               id: 'show',
               title: `Show ${link.title} on the overview`,
-              hint: account.site === 'linkedin' ? 'LinkedIn doesn’t let its posts show here. Its card opens them next to Synora.' : `Its latest posts load from ${link.siteName}, next to your other accounts.`,
+              hint: !accountEmbed(account) ? `${link.siteName} doesn’t let its posts show here. A card opens them next to Synora.` : `Its latest posts load from ${link.siteName}, next to your other accounts.`,
               run: () => void showAccount(account, show),
             },
           ]

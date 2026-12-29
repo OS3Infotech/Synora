@@ -8,9 +8,9 @@
 import { decodeEntities } from '@/lib/watch/html'
 import { getWatchTarget, watchKey, watchProfileUrl, watchSourceLabel } from '@/lib/watch/target'
 import { watchSiteLabels, type WatchSite } from '@/lib/watch/types'
-import { accountKey, accountOf, accountPage, addAccounts } from './accounts'
+import { ACCOUNT_SITES, accountKey, accountOf, accountPage, addAccounts } from './accounts'
 import { classifyLink, makeSource, safeUrl } from './links'
-import { DEFAULT_SETTINGS, genId, isFeedSite, type Account, type SiteLink, type Source, type State, type Workspace, type WorkspaceLayout } from './types'
+import { DEFAULT_SETTINGS, genId, isFeedSite, type Account, type AccountSite, type SiteLink, type Source, type State, type Workspace, type WorkspaceLayout } from './types'
 
 export const BACKUP_KIND = 'synora-extension'
 const DESKTOP_KIND = 'nora-settings'
@@ -47,7 +47,7 @@ function addWatched(into: Imported, item: unknown) {
     return
   }
   const name = text(item.name)
-  if (target.site === 'x' || target.site === 'instagram') {
+  if (target.site === 'x' || target.site === 'instagram' || target.site === 'reddit') {
     into.accounts.push({ site: target.site, handle: target.handle, name })
     return
   }
@@ -80,16 +80,16 @@ function addSite(into: Imported, item: unknown) {
 const LAYOUTS: WorkspaceLayout[] = ['split', 'tiles', 'tabs']
 
 function addAccount(into: Imported, item: unknown) {
-  const { site, handle, name, group } = isObject(item) ? item : {}
-  if ((site !== 'x' && site !== 'instagram' && site !== 'linkedin') || !text(handle)) {
+  const { site, handle, name, group, list: names } = isObject(item) ? item : {}
+  if (typeof site !== 'string' || !Object.hasOwn(ACCOUNT_SITES, site) || !text(handle)) {
     into.skipped++
     return
   }
-  const account = { site, handle: text(handle)! } as const
+  const account = { site: site as AccountSite, handle: text(handle)! }
   // A made-up handle does not read back as the same account.
   const page = safeUrl(accountPage(account))
   const read = page && accountOf(page)
-  if (read && accountKey(read) === accountKey(account)) into.accounts.push({ ...account, name: text(name), group: text(group, 60) })
+  if (read && accountKey(read) === accountKey(account)) into.accounts.push({ ...account, name: text(name), group: text(group, 60), list: text(names, 60) })
   else into.skipped++
 }
 

@@ -1,6 +1,6 @@
 # Synora for Chrome
 
-One home tab with an overview of the accounts you follow on X and Instagram, your feed, your sites and your workspaces, and a side panel next to any page. It
+One home tab with an overview of the people and companies you follow on X, Instagram, LinkedIn and Reddit, your feed, your sites and your workspaces, and a side panel next to any page. It
 replaces the desktop app's window of panes: sites open in Chrome itself, where "Sign in with Google"
 works as it does anywhere.
 
@@ -58,8 +58,10 @@ try that by hand before a release.
 Rules it keeps:
 
 - The overview shows X and Instagram accounts in the pages those sites make for embedding a profile
-  (`src/shared/accounts.ts`). Nothing is read from them. LinkedIn has no such page for a company, so its
-  accounts are cards that open the real one.
+  (`src/shared/accounts.ts`). Nothing is read from them. LinkedIn and Reddit have no such page, so their
+  accounts open the real one. A name has one card for all its accounts, and a card loads only while it
+  is in sight, because X limits how often its posts load.
+- The lists to start with are in `src/shared/ai-list.ts`: a line for each name.
 - The feed reads RSS, Atom, Medium, Substack, WordPress, Bluesky and Mastodon. Other sites open as
   tabs. No page is read with the user's cookies, and no request pretends to be another browser.
 - Installing asks for nothing beyond alarms, storage and the side panel. Each source asks for its own

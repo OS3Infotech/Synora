@@ -47,16 +47,18 @@ export interface SiteLink {
   url: string
 }
 
-export type AccountSite = 'x' | 'instagram' | 'linkedin'
+export type AccountSite = 'x' | 'instagram' | 'linkedin' | 'reddit'
 
 /** An account on a big social site, shown on the overview. */
 export interface Account {
   site: AccountSite
-  /** For LinkedIn, the kind of page too: company/openai. */
+  /** With the kind of page where a site has several: company/openai or in/name on LinkedIn, r/name or u/name on Reddit. */
   handle: string
   name?: string
-  /** Whose it is, when somebody has accounts on several sites. */
+  /** Whose it is, when somebody has accounts on several sites. They share a card. */
   group?: string
+  /** The list of names it was added with. */
+  list?: string
 }
 
 /** split: Split View pairs. tiles: one small window each. tabs: one tab group. */

@@ -418,8 +418,8 @@ function FirstRun({ show }: { show: (notice: NoticeContent | undefined) => void 
     <div class="first-run">
       <h3>Fill your feed</h3>
       <p>
-        Paste a link in the box at the top. Blogs, newsletters, Medium, Substack, WordPress, Bluesky and Mastodon show their posts here. Links to X, Instagram and LinkedIn accounts
-        go on the overview, and other big sites are kept under Sites.
+        Paste a link in the box at the top. Blogs, newsletters, Medium, Substack, WordPress, Bluesky and Mastodon show their posts here. Links to X, Instagram, LinkedIn and
+        Reddit accounts go on the overview, and other big sites are kept under Sites.
       </p>
       <p>Or start with a set. Chrome asks once for all of its sites.</p>
       <ul>

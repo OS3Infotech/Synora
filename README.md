@@ -130,7 +130,7 @@ This creates the folder `extension/dist`.
 
 ### 5. Check that it works
 
-- [ ] On **Overview**, click **AI companies**. Cards for X and Instagram load their latest posts, and LinkedIn cards open theirs.
+- [ ] On **Overview**, click **Everyone on AI**. Each card loads the latest posts from X as you scroll to it. Its **Instagram** button shows those posts, and **LinkedIn** and **Reddit** open theirs.
 - [ ] Open **Feed**. Under **Fill your feed**, click a starter set and allow access when Chrome asks. Posts appear in the feed.
 - [ ] Click a post. It opens beside the feed, or in a reading tab on older versions of Chrome.
 - [ ] Open **Sites**, add a workspace and open it. Its sites open together.

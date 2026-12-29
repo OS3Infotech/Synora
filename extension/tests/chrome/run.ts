@@ -279,27 +279,44 @@ if (run) {
       const texts = await Promise.all(home.frames().slice(1).map((frame) => frame.evaluate(() => document.body.innerText).catch(() => '')))
       return { x: texts.filter((words) => words.includes('Made-up post')).length, instagram: texts.filter((words) => words.includes('Made-up profile')).length }
     }
-    // The frames load as they come near the window.
-    const height = await home.evaluate(() => document.documentElement.scrollHeight)
-    for (let top = 0; top < height; top += 400) {
-      await home.evaluate((to) => scrollTo(0, to), top)
-      await Bun.sleep(200)
+    await Bun.sleep(1500)
+    // Only what is in sight is asked for: X turns away a browser that asks for many at once.
+    const first = (await seen()).x
+    expect(first > 0 && first < 14, `${first} of 19 cards loaded before the page was scrolled.`)
+    const scrollThrough = async () => {
+      const height = await home.evaluate(() => document.documentElement.scrollHeight)
+      for (let top = 0; top < height; top += 300) {
+        await home.evaluate((to) => scrollTo(0, to), top)
+        await Bun.sleep(500)
+      }
     }
-    const shown = await until(async () => {
-      const now = await seen()
-      return now.x === 4 && now.instagram === 4 && now
-    }, `the frames; there are ${JSON.stringify(await seen())}`)
+    await scrollThrough()
+    await until(async () => (await seen()).x === 19, `the frames of X; there are ${JSON.stringify(await seen())}`)
     await home.evaluate(() => scrollTo(0, 0))
     await shot(home, '20-overview-light', true)
     await screen('21-overview-window')
     await colours(home, 'dark')
     await shot(home, '22-overview-dark', true)
     await colours(home, 'light')
+    await click(home, 'OpenAI on LinkedIn')
+    await click(home, 'NVIDIA on Instagram')
+    await until(async () => (await seen()).instagram === 1, 'the Instagram account of a card')
+    await shot(home, '23-overview-other-accounts')
     await click(home, 'Instagram')
-    await shot(home, '23-overview-instagram')
+    await until(async () => (await seen()).instagram > 2, 'the Instagram accounts')
+    await shot(home, '24-overview-instagram')
+    await click(home, 'LinkedIn')
+    await shot(home, '26-overview-linkedin', true)
     await click(home, 'All sites')
+    await click(home, 'Add accounts')
+    await shot(home, '27-overview-add')
+    await click(home, 'Everyone on AI')
+    await until(async () => (await home.$$('.card')).length === 82, 'a card for every name')
+    await click(home, 'Researchers and builders')
+    await shot(home, '28-overview-researchers')
+    await click(home, 'Everyone')
     await click(home, 'Feed')
-    return `${shown.x} on X, ${shown.instagram} on Instagram`
+    return `${first} of 19 loaded at first, all of them after scrolling`
   })
 
   await check('the keyboard goes through the feed', async () => {

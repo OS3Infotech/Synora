@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, type State } from './types'
 const desktop = (watch: unknown, bookmarks: unknown = []) => JSON.stringify({ kind: 'nora-settings', version: 1, settings: {}, bookmarks, watch })
 
 describe('a backup of the desktop app', () => {
-  test('brings its open sources to the feed, X to the overview, and the other social ones to the sites', () => {
+  test('brings its open sources to the feed, X and Reddit to the overview, and the other social ones to the sites', () => {
     const imported = readBackup(
       desktop(
         {
@@ -15,6 +15,7 @@ describe('a backup of the desktop app', () => {
             { site: 'bluesky', handle: 'bsky.app', checkIntervalMinutes: 30 },
             { site: 'x', handle: 'nasa', name: 'NASA' },
             { site: 'reddit', handle: 'r/LocalLLaMA' },
+            { site: 'tiktok', handle: 'nasa' },
           ],
           timelines: [{ name: 'Open-Source LLMs' }],
         },
@@ -26,10 +27,13 @@ describe('a backup of the desktop app', () => {
       { key: 'bluesky:bsky.app', name: undefined, topic: undefined, checkIntervalMinutes: 30 },
     ])
     expect(imported.sites).toEqual([
-      { title: 'r/LocalLLaMA · Reddit', url: 'https://www.reddit.com/r/LocalLLaMA/' },
+      { title: '@nasa · TikTok', url: 'https://www.tiktok.com/@nasa' },
       { title: 'Claude', url: 'https://claude.ai/' },
     ])
-    expect(imported.accounts).toEqual([{ site: 'x', handle: 'nasa', name: 'NASA' }])
+    expect(imported.accounts).toEqual([
+      { site: 'x', handle: 'nasa', name: 'NASA' },
+      { site: 'reddit', handle: 'r/LocalLLaMA', name: undefined },
+    ])
     expect(imported.skipped).toBe(0)
   })
 
@@ -67,7 +71,7 @@ test('an OPML file keeps its folders as topics', () => {
 
 test('Synora reads back its own backup, and adds nothing twice', () => {
   const state: State = {
-    ...mergeImport({ sources: [], accounts: [{ site: 'linkedin', handle: 'company/openai', name: 'OpenAI', group: 'OpenAI' }], sites: DEFAULT_SITES, workspaces: [] }, readBackup(desktop({ profiles: [{ site: 'medium', handle: '@ev', timeline: 'Essays' }] }))),
+    ...mergeImport({ sources: [], accounts: [{ site: 'linkedin', handle: 'company/openai', name: 'OpenAI', group: 'OpenAI', list: 'AI companies' }], sites: DEFAULT_SITES, workspaces: [] }, readBackup(desktop({ profiles: [{ site: 'medium', handle: '@ev', timeline: 'Essays' }] }))),
     workspaces: [{ id: '1', name: 'Morning', layout: 'tiles', sites: [{ title: 'X', url: 'https://x.com/home' }] }],
     status: {},
     settings: DEFAULT_SETTINGS,
@@ -76,9 +80,9 @@ test('Synora reads back its own backup, and adds nothing twice', () => {
   expect(again.skipped).toBe(0)
   expect(again.sources[0]).toMatchObject({ key: 'medium:@ev', topic: 'Essays' })
   expect(again.accounts).toEqual(state.accounts)
-  const madeUp = readBackup(JSON.stringify({ kind: 'synora-extension', accounts: [{ site: 'x', handle: '../settings' }, { site: 'vk', handle: 'a' }, { site: 'instagram', handle: 'openai' }] }))
+  const madeUp = readBackup(JSON.stringify({ kind: 'synora-extension', accounts: [{ site: 'x', handle: '../settings' }, { site: 'vk', handle: 'a' }, { site: 'constructor', handle: 'a' }, { site: 'instagram', handle: 'openai' }] }))
   expect(madeUp.accounts.map(({ handle }) => handle)).toEqual(['openai'])
-  expect(madeUp.skipped).toBe(2)
+  expect(madeUp.skipped).toBe(3)
   expect(again.workspaces[0]).toMatchObject({ name: 'Morning', layout: 'tiles', sites: state.workspaces[0].sites })
   expect(mergeImport(state, again)).toEqual({ sources: state.sources, accounts: state.accounts, sites: state.sites, workspaces: state.workspaces })
 })

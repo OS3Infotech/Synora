@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { accountEmbed, accountOf, accountPage, addAccounts, AI_ACCOUNTS } from './accounts'
+import { accountEmbed, accountKey, accountOf, accountPage, addAccounts, peopleOf } from './accounts'
+import { addPack, AI_ACCOUNTS, AI_PACKS, packAccounts } from './ai-list'
 import { classifyLink, makeSource, parseLink, safeUrl, sourcePage, withTwins } from './links'
 import { DEFAULT_SITES, MORE_SITES, STARTER_PACKS, STARTER_WORKSPACES } from './sites'
 
@@ -65,7 +66,9 @@ describe('accounts for the overview', () => {
     expect(accountOf('https://twitter.com/OpenAI')).toEqual({ site: 'x', handle: 'OpenAI' })
     expect(accountOf('https://www.instagram.com/openai/')).toEqual({ site: 'instagram', handle: 'openai' })
     expect(accountOf('https://www.linkedin.com/company/openai/posts/?feedView=all')).toEqual({ site: 'linkedin', handle: 'company/openai' })
-    for (const url of ['https://x.com/home', 'https://www.instagram.com/explore/', 'https://www.linkedin.com/feed/', 'https://www.linkedin.com/in/some-one/', 'https://www.youtube.com/@OpenAI']) {
+    expect(accountOf('https://www.linkedin.com/in/some-one/')).toEqual({ site: 'linkedin', handle: 'in/some-one' })
+    expect(accountOf('https://www.reddit.com/r/LocalLLaMA/')).toEqual({ site: 'reddit', handle: 'r/LocalLLaMA' })
+    for (const url of ['https://x.com/home', 'https://www.instagram.com/explore/', 'https://www.linkedin.com/feed/', 'https://www.linkedin.com/jobs/view/1/', 'https://www.reddit.com/', 'https://www.youtube.com/@OpenAI']) {
       expect(accountOf(url)).toBeUndefined()
     }
     expect(classifyLink('https://x.com/OpenAI')).toMatchObject({ kind: 'tab', account: { site: 'x', handle: 'OpenAI' } })
@@ -76,7 +79,7 @@ describe('accounts for the overview', () => {
     const allowed = policy.match(/frame-src ([^;]*)/)![1].split(' ')
     for (const account of AI_ACCOUNTS) {
       const embed = accountEmbed(account)
-      if (account.site === 'linkedin') expect(embed).toBeUndefined()
+      if (account.site === 'linkedin' || account.site === 'reddit') expect(embed).toBeUndefined()
       else expect(allowed).toContain(new URL(embed!).origin)
       expect(accountOf(accountPage(account))).toEqual({ site: account.site, handle: account.handle })
     }
@@ -87,7 +90,27 @@ describe('accounts for the overview', () => {
       { site: 'x', handle: 'OpenAI' },
       { site: 'instagram', handle: 'openai' },
     ])
-    expect(addAccounts([], AI_ACCOUNTS)).toHaveLength(AI_ACCOUNTS.length)
+  })
+
+  test('of the AI list are each there once, a card for each name', () => {
+    expect(new Set(AI_ACCOUNTS.map(accountKey)).size).toBe(AI_ACCOUNTS.length)
+    expect(AI_PACKS.map((pack) => peopleOf(packAccounts(pack)).length)).toEqual([18, 14, 17, 22, 4, 5])
+    expect(peopleOf(AI_ACCOUNTS)).toHaveLength(80)
+    expect(peopleOf(AI_ACCOUNTS).find(({ name }) => name === 'Mistral AI')!.accounts.map(({ site }) => site)).toEqual(['x', 'linkedin', 'reddit'])
+  })
+
+  test('that were there before a list was added join its cards', () => {
+    const before = [
+      { site: 'instagram', handle: 'anthropicai', name: 'Anthropic', group: 'Anthropic' },
+      { site: 'x', handle: 'SAMA' },
+      { site: 'x', handle: 'nasa' },
+    ] as const
+    const people = peopleOf(addPack([...before], AI_ACCOUNTS))
+    expect(people).toHaveLength(81)
+    expect(people[0]).toMatchObject({ name: 'Anthropic', list: 'AI companies' })
+    expect(people[0].accounts.map(({ site, handle }) => `${site} ${handle}`)).toEqual(['x AnthropicAI', 'instagram anthropicai', 'instagram claudeai', 'linkedin company/anthropicresearch'])
+    expect(people[1]).toMatchObject({ name: 'Sam Altman', list: 'Leaders', accounts: [{ handle: 'SAMA' }] })
+    expect(people[2]).toMatchObject({ name: '@nasa', accounts: [{ handle: 'nasa' }] })
   })
 })
 
