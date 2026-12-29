@@ -12,6 +12,10 @@ on:
         description: Look at the real embeds of X and Instagram
         type: boolean
         default: false
+      feeds:
+        description: Other feeds to look at with it, with spaces between them
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -48,7 +52,11 @@ jobs:
       - name: look at the real embeds
         if: inputs.live
         continue-on-error: true
-        run: xvfb-run -a bun tests/chrome/live.ts
+        run: |
+          bun tests/chrome/feeds.ts
+          xvfb-run -a bun tests/chrome/live.ts
+        env:
+          EXTRA_FEEDS: ${{ inputs.feeds }}
 
       - uses: actions/upload-artifact@v7
         if: always()

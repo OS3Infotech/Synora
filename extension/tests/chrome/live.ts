@@ -14,7 +14,7 @@ await rm(work, { recursive: true, force: true })
 await mkdir(work, { recursive: true })
 
 // Every Instagram account of the list, and a few of X, which answers only so many.
-const EMBEDS = AI_ACCOUNTS.filter(({ site }, index) => site === 'instagram' || (site === 'x' && index < 6)).map((account) => accountEmbed(account)!)
+const EMBEDS = ['https://stayingahead.ai/daily-ai-updates', ...AI_ACCOUNTS.filter(({ site }, index) => site === 'instagram' || (site === 'x' && index < 6)).slice(0, 4).map((account) => accountEmbed(account)!)]
 await Bun.write(
   join(work, 'manifest.json'),
   JSON.stringify({
@@ -22,7 +22,7 @@ await Bun.write(
     name: 'Embeds',
     version: '1',
     background: { service_worker: 'worker.js' },
-    content_security_policy: { extension_pages: "default-src 'self'; frame-src https://www.instagram.com https://syndication.twitter.com" },
+    content_security_policy: { extension_pages: "default-src 'self'; frame-src https://www.instagram.com https://syndication.twitter.com https://stayingahead.ai" },
   }),
 )
 await Bun.write(join(work, 'worker.js'), '')
@@ -50,7 +50,7 @@ page.on('console', (message) => console.log('  console:', message.text().slice(0
 await page.goto(`chrome-extension://${new URL(target.url()).host}/page.html`)
 await Bun.sleep(25_000)
 for (const frame of page.frames().slice(1)) {
-  const text = await frame.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 160)).catch((error) => `cannot be read: ${error}`)
+  const text = await frame.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 900)).catch((error) => `cannot be read: ${error}`)
   console.log('FRAME', frame.url(), '\n     ', text)
 }
 await browser.close()
