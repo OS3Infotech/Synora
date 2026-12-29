@@ -78,8 +78,8 @@ export function Overview({ state, posts, here, show, hidden, onOpenPost, onFeed 
       </header>
 
       {(!accounts.length || adding) && <Packs accounts={accounts} onAdded={() => setAdding(false)} />}
-      {sites.includes('x') && (!site || site === 'x') && (
-        <p class="quiet overview-note">X limits how often its posts load. If a card says “Rate limit exceeded”, wait a few minutes and load it again.</p>
+      {accounts.some(accountEmbed) && (!site || site === 'x' || site === 'instagram') && (
+        <p class="quiet overview-note">X and Instagram limit how often posts load. If a card says “Rate limit exceeded” or “refused to connect”, wait a few minutes and load it again.</p>
       )}
 
       <div class="board">
