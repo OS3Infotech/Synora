@@ -91,9 +91,10 @@ afterAll(() => {
   scope.fetch = real.fetch
 })
 
-const showHome = async (tabId?: number) => {
+const showHome = async (tabId?: number, view = 'Feed') => {
   render(<home.Home here={{ windowId: fake.main.id, tabId }} />, root)
   await until(() => root.querySelector('#command'), 'the home tab')
+  await press(view)
 }
 
 test('installing it opens the home tab, pinned, and sets the checks going', async () => {
@@ -115,7 +116,7 @@ describe('the feed', () => {
     expect(root.querySelector('[role=option]')!.textContent).toContain('Follow blog.example')
     enter()
     await says('Following blog.example')
-    expect(fake.prompts).toEqual([{ origins: ['https://blog.example/*'] }])
+    expect(fake.prompts).toEqual([{ origins: ['https://blog.example/*', 'https://www.blog.example/*'] }])
     await until(() => root.querySelector('.post strong')?.textContent === 'Old news')
     // What was there before is not news.
     expect(fake.badge.text).toBe('')
@@ -135,11 +136,11 @@ describe('the feed', () => {
 
   test('a link to a social profile says so, and is kept as a site', async () => {
     await showHome()
-    await type('https://x.com/nasa')
-    expect(root.querySelector('[role=option]')!.textContent).toContain("X posts can't show in the feed")
+    await type('https://www.reddit.com/r/LocalLLaMA/')
+    expect(root.querySelector('[role=option]')!.textContent).toContain("Reddit posts can't show in the feed")
     enter()
-    await says('Saved @nasa · X. It opens in one click from Sites.')
-    expect((await store.readState()).sites.at(-1)).toMatchObject({ title: '@nasa · X', url: 'https://x.com/nasa' })
+    await says('Saved r/LocalLLaMA · Reddit. It opens in one click from Sites.')
+    expect((await store.readState()).sites.at(-1)).toMatchObject({ title: 'r/LocalLLaMA · Reddit', url: 'https://www.reddit.com/r/LocalLLaMA/' })
     expect(fake.prompts).toEqual([])
   })
 
@@ -276,15 +277,88 @@ describe('the feed', () => {
     await says('You no longer follow Blog.')
     expect((await store.readState()).sources.map(({ handle }) => handle)).toEqual(['https://feeds.other.example/x'])
     expect(fake.held.origins.has('https://blog.example/*')).toBe(false)
+    expect(fake.held.origins.has('https://www.blog.example/*')).toBe(false)
     await until(() => !root.textContent!.includes('Old news'))
   })
+})
+
+describe('the overview', () => {
+  const cards = () => [...root.querySelectorAll<HTMLElement>('.card')].filter((card) => !card.hidden)
+  const frames = () => cards().flatMap((card) => card.querySelector('iframe')?.getAttribute('src') ?? [])
+
+  test('is the first thing shown, and starts with the AI companies in one click', async () => {
+    render(<home.Home here={{ windowId: fake.main.id }} />, root)
+    await until(() => root.querySelector('.overview:not([hidden])'), 'the overview')
+    await press(/^AI companies/)
+    await until(() => frames().length === 7, 'the frames')
+    expect(frames()).toContain('https://www.instagram.com/anthropicai/embed/')
+    expect(frames()).toContain('https://syndication.twitter.com/srv/timeline-profile/screen-name/OpenAI')
+    // The sites are shown as they are: Synora asks for no access to them.
+    expect(fake.prompts).toEqual([])
+    // LinkedIn can't be shown, and says so; the feed is there with the others.
+    expect(cards().filter((card) => card.textContent!.includes('LinkedIn doesn’t let other pages'))).toHaveLength(3)
+    expect(cards().some((card) => card.textContent!.includes('Blogs and newsletters'))).toBe(true)
+  })
+
+  test('is narrowed to one site and one company, and keeps its frames meanwhile', async () => {
+    await showHome(undefined, 'Overview')
+    const frame = await until(() => root.querySelector('iframe'))
+    await press('Instagram')
+    await until(() => frames().length === 4 && cards().length === 4)
+    await press('Anthropic')
+    await until(() => frames().length === 2)
+    await press('Everyone')
+    await press('All sites')
+    await until(() => frames().length === 7)
+    await press('Feed')
+    await until(() => root.querySelector<HTMLElement>('.overview')!.hidden)
+    await press('Overview')
+    expect(root.querySelector('iframe')).toBe(frame)
+  })
+
+  test('takes a pasted profile, once, and lets it go', async () => {
+    await showHome(undefined, 'Overview')
+    await type('https://www.instagram.com/nasa/')
+    expect(root.querySelector('[role=option]')!.textContent).toContain('Show @nasa · Instagram on the overview')
+    enter()
+    await says('@nasa on Instagram is on the overview.')
+    await until(() => frames().includes('https://www.instagram.com/nasa/embed/'))
+    await type('instagram.com/NASA')
+    enter()
+    await says('is already on the overview.')
+    await press('Remove @nasa on Instagram')
+    await until(() => !frames().includes('https://www.instagram.com/nasa/embed/'))
+    expect((await store.readState()).accounts).toHaveLength(10)
+  })
+
+  test('opens a company’s LinkedIn posts beside Synora', async () => {
+    const tab = await fake.chrome.tabs.create({ url: 'chrome-extension://synora/home.html', windowId: fake.main.id })
+    await showHome(tab.id, 'Overview')
+    ;(await until(() => cards().find((card) => card.dataset.site === 'linkedin')?.querySelector<HTMLElement>('.card-note button'))).click()
+    const posts = await until(() => fake.main.tabs.find(({ url }) => url === 'https://www.linkedin.com/company/openai/posts/'))
+    expect(posts.splitViewId).toBe(fake.main.tabs.find(({ id }) => id === tab.id)!.splitViewId)
+    await fake.chrome.tabs.remove([posts.id, tab.id])
+  })
+})
+
+test('a site that sends Synora on to its address without www is asked for by name', async () => {
+  const { fetchSource } = await import('../src/feed/fetch')
+  fake.held.origins.add('https://www.moved.example/*')
+  const { fetch } = scope
+  // Chrome fails the whole request when it is sent on to a site Synora may not read.
+  scope.fetch = async () => Promise.reject(new TypeError('Failed to fetch'))
+  const failed = await fetchSource({ site: 'rss', handle: 'https://www.moved.example/feed' }).catch((error) => error)
+  expect(failed).toMatchObject({ code: 'permission', origin: 'https://moved.example/*' })
+  fake.held.origins.add('https://moved.example/*')
+  expect(await fetchSource({ site: 'rss', handle: 'https://www.moved.example/feed' }).catch((error) => error)).toMatchObject({ code: 'unreachable' })
+  scope.fetch = fetch
 })
 
 describe('workspaces', () => {
   const urls = () => fake.main.tabs.map(({ url }) => new URL(url).hostname)
 
   test('open as Split View pairs in a named group, and a second click goes back to them', async () => {
-    await showHome()
+    await showHome(undefined, 'Sites')
     await press(/Morning AI/)
     await press(/Morning AI ?Opens 4 sites/)
     await until(() => fake.groups.size === 1 && fake.main.tabs.filter(({ splitViewId }) => splitViewId !== -1).length === 4, 'four paired tabs')
@@ -307,7 +381,7 @@ describe('workspaces', () => {
   test('a closed site comes back into its pair', async () => {
     const claude = fake.main.tabs.find(({ url }) => url.includes('claude.ai'))!
     await fake.chrome.tabs.remove(claude.id)
-    await showHome()
+    await showHome(undefined, 'Sites')
     await press(/Morning AI ?Open\. Go to it/)
     const pair = await until(() => {
       const back = fake.main.tabs.find(({ url }) => url.includes('claude.ai'))
@@ -318,14 +392,14 @@ describe('workspaces', () => {
 
   test('opening another folds the first', async () => {
     await store.updateState('workspaces', (all) => [...all, { id: 'two', name: 'Two', layout: 'tabs', sites: [{ title: 'A', url: 'https://a.example/' }] }])
-    await showHome()
+    await showHome(undefined, 'Sites')
     await press(/Two ?Opens 1 site/)
     await until(() => [...fake.groups.values()].some(({ title, collapsed }) => title === 'Morning AI' && collapsed))
     expect([...fake.groups.values()].find(({ title }) => title === 'Two')!.collapsed).toBe(false)
   })
 
   test('closing one closes its tabs and no others', async () => {
-    await showHome()
+    await showHome(undefined, 'Sites')
     await press('Close the tabs of Two')
     await until(() => !urls().includes('a.example'))
     expect(urls()).toContain('chatgpt.com')
@@ -337,7 +411,7 @@ describe('workspaces', () => {
     delete fake.chrome.tabs.createSplit
     await store.updateState('workspaces', () => [{ id: 'tiled', name: 'Tiled', layout: 'split', sites: ['a', 'b', 'c'].map((name) => ({ title: name, url: `https://${name}.example/` })) }])
     Object.assign(page.screen, {})
-    await showHome()
+    await showHome(undefined, 'Sites')
     await press(/Tiled ?Opens 3 sites/)
     await says('needs Chrome 155 or newer')
     const popups = [...fake.windows.values()].filter(({ type }) => type === 'popup')
@@ -347,7 +421,7 @@ describe('workspaces', () => {
 })
 
 test('a workspace from the open tabs says why it needs them before Chrome asks', async () => {
-  await showHome()
+  await showHome(undefined, 'Sites')
   await press('New')
   await press('Use my open tabs')
   await says('needs to see the titles and addresses of your open tabs')

@@ -8,14 +8,16 @@
 import { decodeEntities } from '@/lib/watch/html'
 import { getWatchTarget, watchKey, watchProfileUrl, watchSourceLabel } from '@/lib/watch/target'
 import { watchSiteLabels, type WatchSite } from '@/lib/watch/types'
+import { accountKey, accountOf, accountPage, addAccounts } from './accounts'
 import { classifyLink, makeSource, safeUrl } from './links'
-import { DEFAULT_SETTINGS, genId, isFeedSite, type SiteLink, type Source, type State, type Workspace, type WorkspaceLayout } from './types'
+import { DEFAULT_SETTINGS, genId, isFeedSite, type Account, type SiteLink, type Source, type State, type Workspace, type WorkspaceLayout } from './types'
 
 export const BACKUP_KIND = 'synora-extension'
 const DESKTOP_KIND = 'nora-settings'
 
 export interface Imported {
   sources: Source[]
+  accounts: Account[]
   sites: Omit<SiteLink, 'id'>[]
   workspaces: Workspace[]
   /** Links Synora could make nothing of. */
@@ -27,7 +29,7 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const text = (value: unknown, max = 200) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined)
 const minutes = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 15 ? Math.min(value, 10080) : undefined)
 
-const empty = (): Imported => ({ sources: [], sites: [], workspaces: [], skipped: 0 })
+const empty = (): Imported => ({ sources: [], accounts: [], sites: [], workspaces: [], skipped: 0 })
 
 /** A source as a file has it. One of a site the feed does not read becomes a site to open. */
 function addWatched(into: Imported, item: unknown) {
@@ -45,6 +47,10 @@ function addWatched(into: Imported, item: unknown) {
     return
   }
   const name = text(item.name)
+  if (target.site === 'x' || target.site === 'instagram') {
+    into.accounts.push({ site: target.site, handle: target.handle, name })
+    return
+  }
   if (!isFeedSite(target.site)) {
     into.sites.push({ title: `${name ?? watchSourceLabel(target)} · ${watchSiteLabels[target.site]}`, url: page })
     return
@@ -72,6 +78,20 @@ function addSite(into: Imported, item: unknown) {
 }
 
 const LAYOUTS: WorkspaceLayout[] = ['split', 'tiles', 'tabs']
+
+function addAccount(into: Imported, item: unknown) {
+  const { site, handle, name, group } = isObject(item) ? item : {}
+  if ((site !== 'x' && site !== 'instagram' && site !== 'linkedin') || !text(handle)) {
+    into.skipped++
+    return
+  }
+  const account = { site, handle: text(handle)! } as const
+  // A made-up handle does not read back as the same account.
+  const page = safeUrl(accountPage(account))
+  const read = page && accountOf(page)
+  if (read && accountKey(read) === accountKey(account)) into.accounts.push({ ...account, name: text(name), group: text(group, 60) })
+  else into.skipped++
+}
 
 function addWorkspace(into: Imported, item: unknown) {
   if (!isObject(item) || !text(item.name)) return
@@ -103,7 +123,8 @@ function readOpml(opml: string): Imported {
     if (feed || page) {
       const topic = folders.findLast(Boolean)
       const kind = classifyLink(page ?? feed!)
-      if (kind?.kind === 'tab') into.sites.push({ title: title ? `${title} · ${kind.siteName}` : kind.title, url: kind.url })
+      if (kind?.kind === 'tab' && kind.account) into.accounts.push({ ...kind.account, name: title })
+      else if (kind?.kind === 'tab') into.sites.push({ title: title ? `${title} · ${kind.siteName}` : kind.title, url: kind.url })
       else if (kind?.kind === 'feed' && kind.target.site !== 'rss') into.sources.push(makeSource(kind.target, { name: title, topic }))
       // A feed's address in an OPML file is a feed, whatever it looks like.
       else if (feed) into.sources.push(makeSource({ site: 'rss', handle: feed }, { name: title, topic, url: page }))
@@ -131,27 +152,28 @@ export function readBackup(file: string): Imported {
     for (const item of list(data.bookmarks)) addSite(into, item)
   } else {
     for (const item of list(data.sources)) addWatched(into, item)
+    for (const item of list(data.accounts)) addAccount(into, item)
     for (const item of list(data.sites)) addSite(into, item)
     for (const item of list(data.workspaces)) addWorkspace(into, item)
   }
-  if (!into.sources.length && !into.sites.length && !into.workspaces.length) throw new Error('There are no sources, sites or workspaces in this file.')
+  if (!into.sources.length && !into.accounts.length && !into.sites.length && !into.workspaces.length) throw new Error('There are no sources, sites or workspaces in this file.')
   return into
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 /** What there is with what was imported added to it. Nothing here already is changed or taken away. */
-export function mergeImport(state: Pick<State, 'sources' | 'sites' | 'workspaces'>, imported: Imported) {
+export function mergeImport(state: Pick<State, 'sources' | 'accounts' | 'sites' | 'workspaces'>, imported: Imported) {
   const sources = [...state.sources]
   for (const source of imported.sources) if (!sources.some(({ key }) => key === source.key)) sources.push(source)
   const sites = [...state.sites]
   for (const site of imported.sites) if (!sites.some(({ url }) => url === site.url)) sites.push({ ...site, id: genId() })
   const workspaces = [...state.workspaces]
   for (const workspace of imported.workspaces) if (!workspaces.some(({ name }) => sameName(name, workspace.name))) workspaces.push(workspace)
-  return { sources, sites, workspaces }
+  return { sources, accounts: addAccounts(state.accounts, imported.accounts), sites, workspaces }
 }
 
-export function makeBackup({ sources, sites, workspaces, settings }: State): string {
+export function makeBackup({ sources, accounts, sites, workspaces, settings }: State): string {
   const { askedTabGroups: _own, digestFolded: _folded, ...kept } = { ...DEFAULT_SETTINGS, ...settings }
   return JSON.stringify(
     {
@@ -159,6 +181,7 @@ export function makeBackup({ sources, sites, workspaces, settings }: State): str
       version: 1,
       exportedAt: new Date().toISOString(),
       sources: sources.map(({ key: _key, addedAt: _addedAt, ...source }) => source),
+      accounts,
       sites: sites.map(({ title, url }) => ({ title, url })),
       workspaces: workspaces.map(({ name, layout, sites: panes }) => ({ name, layout, sites: panes })),
       settings: kept,

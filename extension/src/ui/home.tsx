@@ -1,33 +1,38 @@
 import { render } from 'preact'
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
 import { watchSiteLabels } from '@/lib/watch/types'
-import { classifyLink, hostLabel, makeSource, sourceName, sourceOrigins, sourcePage } from '../shared/links'
+import { classifyLink, hostLabel, makeSource, sourceName, sourceOrigins, sourcePage, withTwins } from '../shared/links'
 import { ask } from '../shared/messages'
 import { askOrigins, missingOrigins, releaseOrigins } from '../shared/permissions'
 import { isUnread, setSaved } from '../shared/posts-db'
 import { STARTER_PACKS, type StarterPack } from '../shared/sites'
 import { postsChanged, updateState } from '../shared/store'
-import type { Source, StoredPost } from '../shared/types'
+import type { Source, State, StoredPost } from '../shared/types'
 import { openSite, PROBLEMS, type Here } from './actions'
 import { CommandBar } from './command-bar'
 import { Digest } from './digest'
 import { matchesPost, wordsOf } from './find'
 import { useData, type Data } from './hooks'
+import { Overview } from './overview'
 import { DataNote, Icon, IconButton, Notice, plural, SiteMark, type NoticeContent } from './parts'
 import { dayLabel, Post } from './post'
 import { Settings } from './settings'
 import { SiteShelf, WorkspaceShelf } from './shelves'
 
-type View = { kind: 'all' } | { kind: 'unread' } | { kind: 'saved' } | { kind: 'topic'; topic: string } | { kind: 'source'; key: string }
+type View = { kind: 'overview' } | { kind: 'sites' } | { kind: 'all' } | { kind: 'unread' } | { kind: 'saved' } | { kind: 'topic'; topic: string } | { kind: 'source'; key: string }
 
 const PAGE = 40
 
 const sameView = (a: View, b: View) => JSON.stringify(a) === JSON.stringify(b)
 
-function useMissingOrigins(sources: Source[]): string[] {
+/** The sites Chrome has yet to allow; for a source it stopped at, the address with or without www too. */
+function useMissingOrigins(sources: Source[], status: State['status']): string[] {
+  const stopped = sources.filter(({ key }) => status[key]?.error === 'permission').map(({ key }) => key).join('|')
   const [missing, setMissing] = useState<string[]>([])
   useEffect(() => {
-    const look = () => void missingOrigins(sources.flatMap(sourceOrigins)).then(setMissing)
+    const look = () => void missingOrigins(
+        sources.flatMap((source) => (stopped.split('|').includes(source.key) ? withTwins(sourceOrigins(source)) : sourceOrigins(source))),
+      ).then(setMissing)
     look()
     chrome.permissions.onAdded.addListener(look)
     chrome.permissions.onRemoved.addListener(look)
@@ -35,7 +40,7 @@ function useMissingOrigins(sources: Source[]): string[] {
       chrome.permissions.onAdded.removeListener(look)
       chrome.permissions.onRemoved.removeListener(look)
     }
-  }, [sources])
+  }, [sources, stopped])
   return missing
 }
 
@@ -90,13 +95,13 @@ export function Home({ here }: { here: Here }) {
 function Loaded({ data, here }: { data: Data; here: Here }) {
   const { state, posts, saved, openTabs } = data
   const { sources, status, settings } = state
-  const [view, setView] = useState<View>({ kind: 'all' })
+  const [view, setView] = useState<View>({ kind: 'overview' })
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const [notice, setNotice] = useState<NoticeContent>()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [checking, setChecking] = useState(false)
-  const missing = useMissingOrigins(sources)
+  const missing = useMissingOrigins(sources, status)
 
   const byKey = useMemo(() => new Map(sources.map((source) => [source.key, source])), [sources])
   const topics = useMemo(() => [...new Set(sources.flatMap(({ topic }) => (topic ? [topic] : [])))].sort((a, b) => a.localeCompare(b)), [sources])
@@ -136,6 +141,7 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
   const onFilter = useCallback((words: string) => {
     setQuery(words)
     setLimit(PAGE)
+    if (words) setView((now) => (now.kind === 'overview' || now.kind === 'sites' ? { kind: 'all' } : now))
   }, [])
 
   const refresh = useCallback(async () => {
@@ -177,8 +183,9 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
   useFeedKeys(keys)
 
   const source = current.kind === 'source' ? byKey.get(current.key) : undefined
+  const isFeed = current.kind !== 'overview' && current.kind !== 'sites'
   const title =
-    current.kind === 'all' ? 'Feed' : current.kind === 'unread' ? 'Unread' : current.kind === 'saved' ? 'Saved' : current.kind === 'topic' ? current.topic : sourceName(source!, status[source!.key])
+    current.kind === 'all' || !isFeed ? 'Feed' : current.kind === 'unread' ? 'Unread' : current.kind === 'saved' ? 'Saved' : current.kind === 'topic' ? current.topic : sourceName(source!, status[source!.key])
 
   const navItem = (to: View, label: string, count?: number) => (
     <li key={JSON.stringify(to)}>
@@ -197,9 +204,11 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
           <img src="/icons/48.png" alt="" width={24} height={24} /> Synora
         </h1>
         <ul>
+          {navItem({ kind: 'overview' }, 'Overview')}
           {navItem({ kind: 'all' }, 'Feed')}
           {navItem({ kind: 'unread' }, 'Unread', unread)}
           {navItem({ kind: 'saved' }, 'Saved', saved.length)}
+          {navItem({ kind: 'sites' }, 'Sites')}
         </ul>
         {topics.length > 0 && (
           <>
@@ -237,94 +246,110 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
         </button>
       </nav>
 
-      <main>
+      <main data-view={isFeed ? 'feed' : current.kind}>
         <CommandBar state={state} posts={posts} here={here} show={setNotice} onFilter={onFilter} />
         {notice && <Notice {...notice} onClose={() => setNotice(undefined)} />}
 
-        <WorkspaceShelf state={state} openTabs={openTabs} here={here} show={setNotice} />
-        <SiteShelf state={state} openTabs={openTabs} here={here} show={setNotice} besideTabId={here.tabId === undefined ? undefined : async () => here.tabId} besideLabel="beside Synora" />
+        {current.kind !== 'sites' && missing.length > 0 && (
+          <Notice
+            tone="problem"
+            text={`Chrome has to let Synora read ${missing.length === 1 ? hostLabel(missing[0].replace('*', '')) : `${missing.length} sites`} before their posts can show.`}
+            actions={[{ label: 'Allow', run: () => void askOrigins(withTwins(missing)) }]}
+          />
+        )}
+
+        <Overview
+          state={state}
+          posts={posts}
+          here={here}
+          show={setNotice}
+          hidden={current.kind !== 'overview'}
+          onOpenPost={(post) => void open(post)}
+          onFeed={() => go({ kind: 'all' })}
+        />
+
+        {current.kind === 'sites' && (
+          <>
+            <WorkspaceShelf state={state} openTabs={openTabs} here={here} show={setNotice} />
+            <SiteShelf state={state} openTabs={openTabs} here={here} show={setNotice} besideTabId={here.tabId === undefined ? undefined : async () => here.tabId} besideLabel="beside Synora" />
+          </>
+        )}
 
         {settings.digest && current.kind === 'all' && !query && <Digest posts={posts} byKey={byKey} state={state} onOpen={(post) => void open(post)} />}
 
-        <section class="feed" aria-labelledby="feed-title">
-          <header class="feed-head">
-            <h2 id="feed-title">{title}</h2>
-            {query && (
-              <button type="button" class="chip" onClick={() => onFilter('')}>
-                “{query}” <Icon name="close" />
+        {isFeed && (
+          <section class="feed" aria-labelledby="feed-title">
+            <header class="feed-head">
+              <h2 id="feed-title">{title}</h2>
+              {query && (
+                <button type="button" class="chip" onClick={() => onFilter('')}>
+                  “{query}” <Icon name="close" />
+                </button>
+              )}
+              <span class="spacer" />
+              {unread > 0 && current.kind !== 'saved' && (
+                <button
+                  type="button"
+                  class="link-button"
+                  onClick={() => void ask('read', { keys: current.kind === 'all' || current.kind === 'unread' ? undefined : shown.map(({ key }) => key) })}
+                >
+                  <Icon name="check" /> Mark all read
+                </button>
+              )}
+              {sources.length > 0 && (
+                <button type="button" class="link-button" disabled={checking} onClick={() => void refresh()}>
+                  <Icon name="refresh" /> {checking ? 'Checking…' : 'Check now'}
+                </button>
+              )}
+            </header>
+
+            {source && <SourceDetails source={source} data={data} here={here} show={setNotice} onGone={() => go({ kind: 'all' })} />}
+
+            {!sources.length && current.kind !== 'saved' && <FirstRun show={setNotice} />}
+            {sources.length > 0 && !shown.length && (
+              <p class="empty">
+                {query
+                  ? `No posts here have “${query}”.`
+                  : current.kind === 'unread'
+                    ? 'You’re all caught up.'
+                    : current.kind === 'saved'
+                      ? 'Nothing saved yet. Use the bookmark on a post, or press S.'
+                      : 'No posts yet. They show here after the first check.'}
+              </p>
+            )}
+
+            {shown.slice(0, limit).map((post) => {
+              const label = dayLabel(post.createdAtMs)
+              const heading = label !== day
+              day = label
+              return (
+                <div key={`${post.source}|${post.key}`}>
+                  {heading && <h3 class="day">{label}</h3>}
+                  <Post
+                    post={post}
+                    source={byKey.get(post.source)}
+                    status={status[post.source]}
+                    icons={settings.siteIcons}
+                    saved={savedKeys.has(post.key)}
+                    onOpen={(item) => void open(item)}
+                    onSave={(item, on) => void save(item, on)}
+                    onSource={(key) => go({ kind: 'source', key })}
+                  />
+                </div>
+              )
+            })}
+            {shown.length > limit && (
+              <button type="button" class="button more-posts" onClick={() => setLimit(limit + PAGE)}>
+                Show older posts
               </button>
             )}
-            <span class="spacer" />
-            {unread > 0 && current.kind !== 'saved' && (
-              <button
-                type="button"
-                class="link-button"
-                onClick={() => void ask('read', { keys: current.kind === 'all' || current.kind === 'unread' ? undefined : shown.map(({ key }) => key) })}
-              >
-                <Icon name="check" /> Mark all read
-              </button>
+            {shown.length > 0 && (
+              <p class="keys quiet">
+                <kbd>J</kbd> next <kbd>K</kbd> previous <kbd>O</kbd> open <kbd>S</kbd> save <kbd>R</kbd> check <kbd>/</kbd> search
+              </p>
             )}
-            {sources.length > 0 && (
-              <button type="button" class="link-button" disabled={checking} onClick={() => void refresh()}>
-                <Icon name="refresh" /> {checking ? 'Checking…' : 'Check now'}
-              </button>
-            )}
-          </header>
-
-          {source && <SourceDetails source={source} data={data} here={here} show={setNotice} onGone={() => go({ kind: 'all' })} />}
-
-          {missing.length > 0 && (
-            <Notice
-              tone="problem"
-              text={`Chrome has to let Synora read ${missing.length === 1 ? hostLabel(missing[0].replace('*', '')) : `${missing.length} sites`} before their posts can show.`}
-              actions={[{ label: 'Allow', run: () => void askOrigins(missing) }]}
-            />
-          )}
-
-          {!sources.length && current.kind !== 'saved' && <FirstRun show={setNotice} />}
-          {sources.length > 0 && !shown.length && (
-            <p class="empty">
-              {query
-                ? `No posts here have “${query}”.`
-                : current.kind === 'unread'
-                  ? 'You’re all caught up.'
-                  : current.kind === 'saved'
-                    ? 'Nothing saved yet. Use the bookmark on a post, or press S.'
-                    : 'No posts yet. They show here after the first check.'}
-            </p>
-          )}
-
-          {shown.slice(0, limit).map((post) => {
-            const label = dayLabel(post.createdAtMs)
-            const heading = label !== day
-            day = label
-            return (
-              <div key={`${post.source}|${post.key}`}>
-                {heading && <h3 class="day">{label}</h3>}
-                <Post
-                  post={post}
-                  source={byKey.get(post.source)}
-                  status={status[post.source]}
-                  icons={settings.siteIcons}
-                  saved={savedKeys.has(post.key)}
-                  onOpen={(item) => void open(item)}
-                  onSave={(item, on) => void save(item, on)}
-                  onSource={(key) => go({ kind: 'source', key })}
-                />
-              </div>
-            )
-          })}
-          {shown.length > limit && (
-            <button type="button" class="button more-posts" onClick={() => setLimit(limit + PAGE)}>
-              Show older posts
-            </button>
-          )}
-          {shown.length > 0 && (
-            <p class="keys quiet">
-              <kbd>J</kbd> next <kbd>K</kbd> previous <kbd>O</kbd> open <kbd>S</kbd> save <kbd>R</kbd> check <kbd>/</kbd> search
-            </p>
-          )}
-        </section>
+          </section>
+        )}
       </main>
       {settingsOpen && <Settings settings={settings} onClose={() => setSettingsOpen(false)} />}
     </div>
@@ -338,7 +363,7 @@ function SourceDetails({ source, data, here, show, onGone }: { source: Source; d
     updateState('sources', (sources) => sources.map((item) => (item.key === source.key ? { ...item, topic: topic.trim() || undefined } : item)))
   const stop = async () => {
     await ask('unfollow', { key: source.key })
-    await releaseOrigins(sourceOrigins(source), data.state.sources.filter(({ key }) => key !== source.key).flatMap(sourceOrigins))
+    await releaseOrigins(withTwins(sourceOrigins(source)), withTwins(data.state.sources.filter(({ key }) => key !== source.key).flatMap(sourceOrigins)))
     show({ tone: 'good', text: `You no longer follow ${name}.` })
     onGone()
   }
@@ -393,8 +418,8 @@ function FirstRun({ show }: { show: (notice: NoticeContent | undefined) => void 
     <div class="first-run">
       <h3>Fill your feed</h3>
       <p>
-        Paste a link in the box at the top. Blogs, newsletters, Medium, Substack, WordPress, Bluesky and Mastodon show their posts here. Links to X, LinkedIn, Instagram, YouTube and
-        other big sites are kept under Sites, and open in one click.
+        Paste a link in the box at the top. Blogs, newsletters, Medium, Substack, WordPress, Bluesky and Mastodon show their posts here. Links to X, Instagram and LinkedIn accounts
+        go on the overview, and other big sites are kept under Sites.
       </p>
       <p>Or start with a set. Chrome asks once for all of its sites.</p>
       <ul>

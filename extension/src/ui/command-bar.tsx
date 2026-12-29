@@ -4,7 +4,7 @@ import { classifyLink, hostLabel, sourceName } from '../shared/links'
 import { MORE_SITES, SEARCH_ELSEWHERE } from '../shared/sites'
 import type { State, StoredPost } from '../shared/types'
 import { matchesPost, wordsOf } from './find'
-import { followLink, openSite, saveLink, startWorkspace, type Here, type Show } from './actions'
+import { followLink, showAccount, openSite, saveLink, startWorkspace, type Here, type Show } from './actions'
 import { Icon, plural } from './parts'
 
 interface Option {
@@ -29,11 +29,22 @@ export function linkOptions(input: string, here: Here, show: Show): Option[] | u
   if (!link) return undefined
   const openNow = { id: 'open', title: `Open ${link.kind === 'lookup' ? link.host : link.kind === 'tab' ? link.title : link.label}`, run: () => void openSite(link.url, link.kind === 'lookup' ? link.host : link.kind === 'tab' ? link.title : link.label, here, show) }
   if (link.kind === 'tab') {
+    const { account } = link
     return [
+      ...(account
+        ? [
+            {
+              id: 'show',
+              title: `Show ${link.title} on the overview`,
+              hint: account.site === 'linkedin' ? 'LinkedIn doesn’t let its posts show here. Its card opens them next to Synora.' : `Its latest posts load from ${link.siteName}, next to your other accounts.`,
+              run: () => void showAccount(account, show),
+            },
+          ]
+        : []),
       {
         id: 'save',
         title: `Save ${link.title} as a site`,
-        hint: `${link.siteName} posts can't show in the feed. Synora keeps the link, and it opens in one click.`,
+        hint: account ? 'It opens in one click.' : `${link.siteName} posts can't show in the feed. Synora keeps the link, and it opens in one click.`,
         run: () => void saveLink(link, show),
       },
       openNow,

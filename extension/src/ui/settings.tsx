@@ -54,15 +54,17 @@ export function Settings({ settings, onClose }: { settings: SettingsState; onClo
       const before = await readState()
       const after = mergeImport(before, imported)
       await updateState('sources', (sources) => mergeImport({ ...before, sources }, imported).sources)
+      await updateState('accounts', (accounts) => mergeImport({ ...before, accounts }, imported).accounts)
       await updateState('sites', (sites) => mergeImport({ ...before, sites }, imported).sites)
       await updateState('workspaces', (workspaces) => mergeImport({ ...before, workspaces }, imported).workspaces)
       const added = {
         sources: after.sources.length - before.sources.length,
+        accounts: after.accounts.length - before.accounts.length,
         sites: after.sites.length - before.sites.length,
         workspaces: after.workspaces.length - before.workspaces.length,
       }
       setMessage(
-        `Added ${plural(added.sources, 'feed source')}, ${plural(added.sites, 'site')} and ${plural(added.workspaces, 'workspace')}.` +
+        `Added ${plural(added.sources, 'feed source')}, ${plural(added.accounts, 'account')}, ${plural(added.sites, 'site')} and ${plural(added.workspaces, 'workspace')}.` +
           (added.sources ? ' Allow the new sources from the bar above your feed to start reading them.' : '') +
           (imported.skipped ? ` ${plural(imported.skipped, 'entry was', 'entries were')} left out, because Synora could not read ${imported.skipped === 1 ? 'it' : 'them'}.` : ''),
       )

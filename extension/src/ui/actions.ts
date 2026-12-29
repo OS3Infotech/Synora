@@ -1,9 +1,10 @@
 /** What the home tab and the side panel both do. */
+import { accountName, ACCOUNT_SITES, addAccounts, accountKey } from '../shared/accounts'
 import type { LinkKind } from '../shared/links'
 import { ask } from '../shared/messages'
 import { askOrigins, askPermission } from '../shared/permissions'
-import { updateState } from '../shared/store'
-import { genId, type SourceError, type Workspace } from '../shared/types'
+import { readState, updateState } from '../shared/store'
+import { genId, type Account, type SourceError, type Workspace } from '../shared/types'
 import { plural, screenArea, type NoticeContent } from './parts'
 
 export type Followable = Extract<LinkKind, { kind: 'feed' | 'lookup' }>
@@ -31,6 +32,13 @@ export async function saveLink(link: LinkKind, show: Show) {
   const title = link.kind === 'lookup' ? link.host : link.kind === 'tab' ? link.title : link.label
   const added = await saveSite(title, link.url)
   show({ tone: 'good', text: added ? `Saved ${title}. It opens in one click from Sites.` : `${title} is already in Sites.` })
+}
+
+export async function showAccount(account: Pick<Account, 'site' | 'handle'>, show: Show) {
+  const whose = `${accountName(account)} on ${ACCOUNT_SITES[account.site]}`
+  const already = (await readState()).accounts.some((item) => accountKey(item) === accountKey(account))
+  await updateState('accounts', (accounts) => addAccounts(accounts, [account]))
+  show({ tone: 'good', text: already ? `${whose} is already on the overview.` : `${whose} is on the overview.` })
 }
 
 export const PROBLEMS: Record<SourceError, string> = {

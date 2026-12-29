@@ -47,6 +47,18 @@ export interface SiteLink {
   url: string
 }
 
+export type AccountSite = 'x' | 'instagram' | 'linkedin'
+
+/** An account on a big social site, shown on the overview. */
+export interface Account {
+  site: AccountSite
+  /** For LinkedIn, the kind of page too: company/openai. */
+  handle: string
+  name?: string
+  /** Whose it is, when somebody has accounts on several sites. */
+  group?: string
+}
+
 /** split: Split View pairs. tiles: one small window each. tabs: one tab group. */
 export type WorkspaceLayout = 'split' | 'tiles' | 'tabs'
 
@@ -86,6 +98,7 @@ export const DEFAULT_SETTINGS: Settings = {
 /** Everything kept in chrome.storage.local. Posts are in IndexedDB. */
 export interface State {
   sources: Source[]
+  accounts: Account[]
   status: Record<string, SourceStatus>
   sites: SiteLink[]
   workspaces: Workspace[]

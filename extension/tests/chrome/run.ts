@@ -94,7 +94,8 @@ async function start(path: string, profile: string): Promise<Run> {
       '--no-sandbox',
       '--no-first-run',
       '--lang=en-US',
-      `--host-resolver-rules=MAP *.synora.test 127.0.0.1:${PORT}`,
+      // The embeds of X and Instagram are made up here too, so that the pictures hold nobody's posts.
+      `--host-resolver-rules=MAP *.synora.test 127.0.0.1:${PORT}, MAP syndication.twitter.com 127.0.0.1:${PORT}, MAP www.instagram.com 127.0.0.1:${PORT}`,
       '--ignore-certificate-errors',
     ],
   })
@@ -180,6 +181,9 @@ const dist = join(root, 'dist')
       return `asks at install: ${granted.length ? granted.join(', ') : 'nothing that Chrome warns about'}`
     })
     await check('the first screen', async () => {
+      await says(home, 'See everyone in one place')
+      await shot(home, '00-first-overview', true)
+      await click(home, 'Feed')
       await says(home, 'Fill your feed')
       await shot(home, '01-first-run', true)
     })
@@ -232,6 +236,7 @@ if (run) {
   const { browser, worker, home } = run
 
   await check('feeds are followed from a feed address and from a page', async () => {
+    await click(home, 'Feed')
     for (const link of ['https://news.synora.test/feed.xml', 'letters.synora.test', 'https://garden.synora.test/']) {
       await command(home, link)
       await home.keyboard.press('Enter')
@@ -261,13 +266,40 @@ if (run) {
     expect(wide <= 0, `The page is ${wide} pixels too wide.`)
   })
 
-  await check('a social profile is kept as a site', async () => {
+  await check('the overview shows accounts of X and Instagram next to the feed', async () => {
+    await click(home, 'Overview')
+    await click(home, 'AI companies')
     await command(home, 'https://x.com/nasa')
-    await says(home, "X posts can't show in the feed")
+    await says(home, 'on the overview')
     await shot(home, '06-social-link')
     await home.keyboard.press('Enter')
-    await says(home, 'Saved @nasa · X')
+    await says(home, '@nasa on X is on the overview.')
     await click(home, 'Dismiss')
+    const seen = async () => {
+      const texts = await Promise.all(home.frames().slice(1).map((frame) => frame.evaluate(() => document.body.innerText).catch(() => '')))
+      return { x: texts.filter((words) => words.includes('Made-up post')).length, instagram: texts.filter((words) => words.includes('Made-up profile')).length }
+    }
+    // The frames load as they come near the window.
+    const height = await home.evaluate(() => document.documentElement.scrollHeight)
+    for (let top = 0; top < height; top += 400) {
+      await home.evaluate((to) => scrollTo(0, to), top)
+      await Bun.sleep(200)
+    }
+    const shown = await until(async () => {
+      const now = await seen()
+      return now.x === 4 && now.instagram === 4 && now
+    }, `the frames; there are ${JSON.stringify(await seen())}`)
+    await home.evaluate(() => scrollTo(0, 0))
+    await shot(home, '20-overview-light', true)
+    await screen('21-overview-window')
+    await colours(home, 'dark')
+    await shot(home, '22-overview-dark', true)
+    await colours(home, 'light')
+    await click(home, 'Instagram')
+    await shot(home, '23-overview-instagram')
+    await click(home, 'All sites')
+    await click(home, 'Feed')
+    return `${shown.x} on X, ${shown.instagram} on Instagram`
   })
 
   await check('the keyboard goes through the feed', async () => {
@@ -301,6 +333,8 @@ if (run) {
   await check('a workspace is made', async () => {
     await home.bringToFront()
     await home.evaluate(() => scrollTo(0, 0))
+    await click(home, 'Sites')
+    await shot(home, '24-sites', true)
     await click(home, 'New')
     await home.waitForSelector('dialog[open] input[type=text]')
     await home.keyboard.press('Tab')
@@ -383,6 +417,8 @@ if (run) {
   })
 
   await check('a check in the background finds a new post and counts it', async () => {
+    await home.bringToFront()
+    await click(home, 'Feed')
     publish()
     await worker.evaluate(async () => {
       const { status } = (await chrome.storage.local.get('status')) as any
@@ -456,6 +492,9 @@ if (run) {
     const page = await browser.newPage()
     await page.setViewport({ width: 690, height: 860 })
     await page.goto(home.url())
+    await page.waitForSelector('.card')
+    await shot(page, '25-overview-half-width', true)
+    await click(page, 'Feed')
     await page.waitForSelector('.post')
     await shot(page, '17-home-half-width', true)
     await page.close()

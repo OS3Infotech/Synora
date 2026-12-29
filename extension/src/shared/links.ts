@@ -2,7 +2,8 @@
 import { blogRssUrl } from '@/lib/watch/sites/blog'
 import { getWatchTarget, splitMastodonHandle, watchKey, watchProfileUrl, watchSourceLabel } from '@/lib/watch/target'
 import { watchSiteLabels } from '@/lib/watch/types'
-import { isFeedSite, type FeedSite, type Source } from './types'
+import { accountOf } from './accounts'
+import { isFeedSite, type Account, type FeedSite, type Source } from './types'
 
 export interface FeedTarget {
   site: FeedSite
@@ -11,7 +12,7 @@ export interface FeedTarget {
 
 export type LinkKind =
   | { kind: 'feed'; target: FeedTarget; label: string; siteName: string; url: string; /** As it was pasted. */ pasted: string; origins: string[] }
-  | { kind: 'tab'; siteName: string; title: string; url: string }
+  | { kind: 'tab'; siteName: string; title: string; url: string; /** When it can be on the overview. */ account?: Pick<Account, 'site' | 'handle'> }
   | { kind: 'lookup'; host: string; url: string; origins: string[] }
 
 const BLUESKY_API = 'https://public.api.bsky.app/*'
@@ -81,6 +82,20 @@ export function sourceOrigins({ site, handle }: FeedTarget): string[] {
   return [originOf(blogRssUrl(site, handle).replace(/^http:/i, 'https:'))]
 }
 
+/**
+ * The same addresses with and without www. A site can send one on to the other, and Chrome lets Synora
+ * follow it there only when both are allowed; so both are asked for in one question.
+ */
+export const withTwins = (origins: string[]): string[] => [
+  ...new Set(
+    origins.flatMap((origin) => {
+      const host = new URL(origin.replace(/\*$/, '')).hostname
+      if (host.startsWith('www.')) return [origin, origin.replace('://www.', '://')]
+      return host.split('.').length === 2 ? [origin, origin.replace('://', '://www.')] : [origin]
+    }),
+  ),
+]
+
 const tabTitle = (url: URL, siteName: string) => {
   const target = getWatchTarget(url.toString())
   if (target && !isFeedSite(target.site)) return `${watchSourceLabel(target)} · ${siteName}`
@@ -101,7 +116,8 @@ export function classifyLink(input: string): LinkKind | undefined {
   const parsed = new URL(url)
   const host = bareHost(parsed.hostname)
   const tabOnly = TAB_ONLY.find(([pattern]) => pattern.test(host))
-  if (tabOnly) return { kind: 'tab', siteName: tabOnly[1], title: tabTitle(parsed, tabOnly[1]), url }
+  const account = tabOnly && accountOf(url)
+  if (tabOnly) return { kind: 'tab', siteName: tabOnly[1], title: tabTitle(parsed, tabOnly[1]), url, ...(account ? { account } : {}) }
   const target = getWatchTarget(url)
   if (target && isFeedSite(target.site)) {
     const feed = { site: target.site, handle: target.handle }
@@ -112,10 +128,10 @@ export function classifyLink(input: string): LinkKind | undefined {
       siteName: watchSiteLabels[feed.site],
       url: watchProfileUrl(feed),
       pasted: url,
-      origins: sourceOrigins(feed),
+      origins: withTwins(sourceOrigins(feed)),
     }
   }
-  return { kind: 'lookup', host, url, origins: [originOf(url)] }
+  return { kind: 'lookup', host, url, origins: withTwins([originOf(url)]) }
 }
 
 export const makeSource = (target: FeedTarget, extra: Partial<Source> = {}): Source => ({

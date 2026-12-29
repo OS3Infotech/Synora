@@ -7,7 +7,7 @@
 import { DEFAULT_SITES } from './sites'
 import { DEFAULT_SETTINGS, type State } from './types'
 
-const defaults = (): State => ({ sources: [], status: {}, sites: DEFAULT_SITES, workspaces: [], settings: DEFAULT_SETTINGS })
+const defaults = (): State => ({ sources: [], accounts: [], status: {}, sites: DEFAULT_SITES, workspaces: [], settings: DEFAULT_SETTINGS })
 
 const KEYS = Object.keys(defaults()) as (keyof State)[]
 

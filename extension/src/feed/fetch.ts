@@ -14,7 +14,7 @@ import {
 import { decodeEntities } from '@/lib/watch/html'
 import { splitMastodonHandle } from '@/lib/watch/target'
 import type { WatchFetchResult, WatchMedia } from '@/lib/watch/types'
-import { originOf, safeUrl, type FeedTarget } from '../shared/links'
+import { originOf, safeUrl, withTwins, type FeedTarget } from '../shared/links'
 import { hasOrigins } from '../shared/permissions'
 import type { SourceError } from '../shared/types'
 
@@ -43,7 +43,10 @@ async function read(url: string, accept: string): Promise<Answer> {
   } catch {
     // Chrome gives the same error for a site that is down and for one it does not let Synora read.
     const origin = originOf(url)
-    throw (await hasOrigins([origin])) ? new FeedError('unreachable') : new FeedError('permission', origin)
+    if (!(await hasOrigins([origin]))) throw new FeedError('permission', origin)
+    // Nor does it tell of a site that sent Synora on to its address with or without www.
+    for (const twin of withTwins([origin])) if (!(await hasOrigins([twin]))) throw new FeedError('permission', twin)
+    throw new FeedError('unreachable')
   }
   if (res.status === 429 || res.status === 503) throw new FeedError('rate-limited')
   if (res.status === 404 || res.status === 410) throw new FeedError('not-found')

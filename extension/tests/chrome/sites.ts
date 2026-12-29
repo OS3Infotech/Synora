@@ -47,6 +47,18 @@ ${feeds[name].items
   .join('\n')}
 </channel></rss>`
 
+/** Stands in for the pages X and Instagram make for showing a profile on other sites. */
+const embedOf = (host: string, path: string) => {
+  const x = host === 'syndication.twitter.com'
+  const handle = decodeURIComponent(path.split('/').filter(Boolean)[x ? 3 : 0] ?? '').replace(/[^\w.]/g, '')
+  const hue = [...handle].reduce((sum, char) => sum + char.charCodeAt(0) * 7, 0) % 360
+  const box = (index: number, style: string) => `<div style="background:hsl(${hue + index * 25} 45% ${45 + (index % 3) * 12}%);${style}"></div>`
+  const body = x
+    ? [1, 2, 3, 4, 5].map((index) => `<article style="padding:14px;border-bottom:1px solid #dde"><b>@${handle}</b><p style="margin:4px 0 10px">Made-up post ${index}, as short as such posts are.</p>${index % 2 ? box(index, 'height:120px;border-radius:12px') : ''}</article>`).join('')
+    : `<header style="padding:16px"><b>${handle}</b><br>Made-up profile</header><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px">${[1, 2, 3, 4, 5, 6].map((index) => box(index, 'aspect-ratio:1')).join('')}</div>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${handle}</title></head><body style="margin:0;font:15px system-ui;background:#fff;color:#111">${body}</body></html>`
+}
+
 export function serve(tls: { key: string; cert: string }) {
   return Bun.serve({
     port: PORT,
@@ -54,6 +66,7 @@ export function serve(tls: { key: string; cert: string }) {
     fetch(request) {
       const host = (request.headers.get('host') ?? '').replace(/:\d+$/, '')
       const { pathname } = new URL(request.url)
+      if (host === 'syndication.twitter.com' || host === 'www.instagram.com') return new Response(embedOf(host, pathname), { headers: { 'content-type': 'text/html; charset=utf-8' } })
       const name = host.split('.')[0]
       const hue = HUES[name] ?? 0
       const type = (kind: string) => ({ headers: { 'content-type': kind } })

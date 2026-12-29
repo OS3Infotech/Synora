@@ -5,7 +5,7 @@ import { ask } from '../shared/messages'
 import { askPermission } from '../shared/permissions'
 import { isUnread } from '../shared/posts-db'
 import type { StoredPost } from '../shared/types'
-import { followLink, saveLink, type Here } from './actions'
+import { followLink, saveLink, showAccount, type Here } from './actions'
 import { useData, useOpenNow, usePermission, type Data } from './hooks'
 import { Icon, IconButton, Notice, plural, SiteMark, TabsNote, type NoticeContent } from './parts'
 import { SiteShelf, WorkspaceShelf } from './shelves'
@@ -61,7 +61,9 @@ function ThisPage({ here, show }: { here: Here; show: (notice: NoticeContent | u
   return (
     <div class="this-page">
       <p>
-        {link.kind === 'tab'
+        {link.kind === 'tab' && link.account
+          ? `Show ${link.title} on Synora’s overview, or keep the page as a site?`
+          : link.kind === 'tab'
           ? `${link.siteName} posts can't show in the feed. Synora can keep this page and open it in one click.`
           : link.kind === 'feed'
             ? `Show posts from ${link.label} (${link.siteName}) in your feed?`
@@ -78,6 +80,18 @@ function ThisPage({ here, show }: { here: Here; show: (notice: NoticeContent | u
             }}
           >
             {link.kind === 'feed' ? 'Follow' : 'Look for a feed'}
+          </button>
+        )}
+        {link.kind === 'tab' && link.account && (
+          <button
+            type="button"
+            class="button primary"
+            onClick={() => {
+              void showAccount(link.account!, show)
+              done()
+            }}
+          >
+            Show on the overview
           </button>
         )}
         <button

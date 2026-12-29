@@ -8,7 +8,7 @@ This policy covers the Synora extension for Chrome, made by OS3 Infotech. It doe
 
 ## What Synora keeps on your computer
 
-- The sources you follow, your sites, your workspaces, your topics and your settings.
+- The sources you follow, the social accounts on your overview, your sites, your workspaces, your topics and your settings.
 - Posts from your sources: their text, links, dates and picture addresses, up to 100 for each source, and which ones you have read.
 - The posts you save.
 - When each source was last checked, and whether that worked.
@@ -19,6 +19,7 @@ This is kept in the storage that Chrome gives each extension. Synora adds no enc
 ## What leaves your computer
 
 - **Reading your sources.** Synora asks each site you follow for its latest posts, over a secure connection and without your cookies for that site. For a Bluesky account it asks Bluesky's public service, and for a Mastodon account it asks that account's server. When you ask Synora to look for a feed on a page, it reads that page. As with any visit, the site sees your IP address and your browser version.
+- **X and Instagram on the overview.** When you add an X or Instagram account, its latest posts load inside Synora from a page that X or Instagram makes for that purpose. That site sees your visit as it does on its own pages: your IP address, your browser version, and its cookies if your cookie settings allow that, so it can know who you are if you are signed in. Synora does not read those posts or keep them.
 - **Pictures in posts.** Chrome loads these from wherever the post keeps them, which can be another site. That site sees your IP address, and Chrome may send it cookies if your cookie settings allow that.
 - **Searches.** When you choose "Search Google for…" or another search site, your words go to that site.
 - **Sites and posts you open.** These open as ordinary tabs, and each site's own privacy policy applies.

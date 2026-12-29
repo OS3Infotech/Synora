@@ -1,6 +1,6 @@
 # Synora for Chrome
 
-One home tab with your feed, your sites and your workspaces, and a side panel next to any page. It
+One home tab with an overview of the accounts you follow on X and Instagram, your feed, your sites and your workspaces, and a side panel next to any page. It
 replaces the desktop app's window of panes: sites open in Chrome itself, where "Sign in with Google"
 works as it does anywhere.
 
@@ -37,7 +37,8 @@ browser.
 
 `tests/chrome/run.ts` runs the built extension in a real Chrome, against made-up sites on the same
 machine, and takes pictures. GitHub runs it on every pull request that touches the extension (the
-workflow **Extension in Chrome**), and keeps the pictures with the run. It can't sign in to a real site:
+workflow **Extension in Chrome**), and keeps the pictures with the run. Started by hand with **live**
+ticked, it also looks at the real embeds of X and Instagram (`tests/chrome/live.ts`). It can't sign in to a real site:
 try that by hand before a release.
 
 ## How it is put together
@@ -56,6 +57,9 @@ try that by hand before a release.
 
 Rules it keeps:
 
+- The overview shows X and Instagram accounts in the pages those sites make for embedding a profile
+  (`src/shared/accounts.ts`). Nothing is read from them. LinkedIn has no such page for a company, so its
+  accounts are cards that open the real one.
 - The feed reads RSS, Atom, Medium, Substack, WordPress, Bluesky and Mastodon. Other sites open as
   tabs. No page is read with the user's cookies, and no request pretends to be another browser.
 - Installing asks for nothing beyond alarms, storage and the side panel. Each source asks for its own

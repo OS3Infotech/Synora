@@ -65,7 +65,7 @@ export const STARTER_PACKS: StarterPack[] = [
       { name: 'OpenAI News', url: 'https://openai.com/news/rss.xml' },
       { name: 'Google DeepMind', url: 'https://deepmind.google/blog/rss.xml' },
       { name: 'Hugging Face', url: 'https://huggingface.co/blog/feed.xml' },
-      { name: 'Latent Space', url: 'https://www.latent.space/feed' },
+      { name: 'Latent Space', url: 'https://latent.space/feed' },
       { name: 'Import AI', url: 'https://importai.substack.com/' },
     ],
   },
