@@ -494,7 +494,7 @@ describe('the side panel', () => {
     await says('needs to see the titles and addresses of your open tabs')
     expect(fake.prompts).toEqual([])
     await press('Continue')
-    await says("LinkedIn posts can't show in the feed")
+    await says('Show some-one · LinkedIn on Synora’s overview, or keep the page as a site?')
     expect(fake.prompts).toEqual([{ permissions: ['tabs'] }])
     await press('Save as a site')
     await until(async () => (await store.readState()).sites.at(-1)!.title === 'some-one · LinkedIn')
