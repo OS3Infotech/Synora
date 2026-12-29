@@ -130,9 +130,10 @@ This creates the folder `extension/dist`.
 
 ### 5. Check that it works
 
-- [ ] Under **Fill your feed**, click a starter set and allow access when Chrome asks. Posts appear in the feed.
+- [ ] On **Overview**, click **AI companies**. Cards for X and Instagram load their latest posts, and LinkedIn cards open theirs.
+- [ ] Open **Feed**. Under **Fill your feed**, click a starter set and allow access when Chrome asks. Posts appear in the feed.
 - [ ] Click a post. It opens beside the feed, or in a reading tab on older versions of Chrome.
-- [ ] Add a workspace and open it. Its sites open together.
+- [ ] Open **Sites**, add a workspace and open it. Its sites open together.
 - [ ] Click the Synora icon in the toolbar. The side panel opens next to the page.
 - [ ] Paste a link to a blog in the box at the top and follow it.
 
