@@ -346,7 +346,7 @@ describe('the overview', () => {
     const frame = await until(() => card('OpenAI')?.querySelector('iframe'))
     await press('OpenAI on Instagram')
     await until(() => frames().includes('https://www.instagram.com/openai/embed/'))
-    expect(frames()).toHaveLength(18)
+    await until(() => frames().length === 18, 'the other frames')
     await press('OpenAI on LinkedIn')
     await until(() => card('OpenAI').textContent!.includes('LinkedIn doesn’t let other pages show these posts'))
     // Going back to one that was loaded does not load it again.
