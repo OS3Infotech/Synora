@@ -58,3 +58,10 @@ jobs:
             extension/chrome-test/pictures
             extension/chrome-test/results.json
           retention-days: 14
+
+      # Ready to upload to the Chrome Web Store as they are.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: store-pictures
+          path: extension/chrome-test/store
+          retention-days: 30

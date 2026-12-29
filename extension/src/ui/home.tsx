@@ -92,6 +92,8 @@ export function Home({ here }: { here: Here }) {
   return data ? <Loaded data={data} here={here} /> : <main class="loading" aria-busy="true" />
 }
 
+const NOTICE_MS = 8000
+
 function Loaded({ data, here }: { data: Data; here: Here }) {
   const { state, posts, saved, openTabs } = data
   const { sources, status, settings } = state
@@ -102,6 +104,13 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [checking, setChecking] = useState(false)
   const missing = useMissingOrigins(sources, status)
+
+  // Good news goes by itself; a problem, or a notice with something to press, stays.
+  useEffect(() => {
+    if (notice?.tone !== 'good' || notice.actions?.length) return
+    const timer = setTimeout(() => setNotice((now) => (now === notice ? undefined : now)), NOTICE_MS)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   const byKey = useMemo(() => new Map(sources.map((source) => [source.key, source])), [sources])
   const topics = useMemo(() => [...new Set(sources.flatMap(({ topic }) => (topic ? [topic] : [])))].sort((a, b) => a.localeCompare(b)), [sources])

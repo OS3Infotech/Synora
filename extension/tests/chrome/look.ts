@@ -30,6 +30,7 @@ export function look(): Look {
 
   let texts = 0
   let lowest = 21
+  let smallest = 99
   for (const el of scope.querySelectorAll('*')) {
     const own = [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim())
     if (!own || !shown(el) || el.closest('.visually-hidden, option')) continue
@@ -38,6 +39,8 @@ export function look(): Look {
     const [a, b] = [light(rgba(style.color)), light(ground(el))].sort((x, y) => y - x)
     const contrast = (a + 0.05) / (b + 0.05)
     lowest = Math.min(lowest, contrast)
+    if (parseFloat(style.fontSize) < 11 && !el.closest('[aria-hidden]')) faults.push(`${name(el)} is too small: ${style.fontSize}`)
+    smallest = Math.min(smallest, parseFloat(style.fontSize))
     const large = parseFloat(style.fontSize) >= 24 || (parseFloat(style.fontSize) >= 18.6 && Number(style.fontWeight) >= 700)
     if (contrast < (large ? 3 : 4.5)) faults.push(`${name(el)} is hard to read: contrast ${contrast.toFixed(1)}`)
     const html = el as HTMLElement
@@ -67,7 +70,7 @@ export function look(): Look {
   const feed = document.querySelector('.feed')
   const facts = [
     `${innerWidth}x${innerHeight}`,
-    `${texts} texts, lowest contrast ${lowest.toFixed(1)}`,
+    `${texts} texts, lowest contrast ${lowest.toFixed(1)}, body ${getComputedStyle(document.body).fontSize}, smallest ${smallest}px`,
     `${controls} controls`,
     ...(document.querySelector('.home') ? [`workspaces in a row: ${inRow('.workspace')}`, `sites in a row: ${inRow('.sites li')}`, `digest starts at ${Math.round((document.querySelector('.digest')?.getBoundingClientRect().top ?? 0) + scrollY)}`, `feed starts at ${Math.round((feed?.getBoundingClientRect().top ?? 0) + scrollY)}`] : []),
   ].join(', ')

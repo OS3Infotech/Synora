@@ -13,15 +13,17 @@ import { cp, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launch, type Browser, type Page, type Target, type WebWorker } from 'puppeteer-core'
 import { look } from './look'
-import { publish, PORT, serve } from './sites'
+import { NEIGHBOURS, publish, PORT, serve } from './sites'
 
 const root = join(import.meta.dir, '..', '..')
 const work = join(root, 'chrome-test')
 const pictures = join(work, 'pictures')
+const storePictures = join(work, 'store')
 const executablePath = process.env.CHROME_PATH ?? '/usr/bin/google-chrome'
 
 await rm(work, { recursive: true, force: true })
 await mkdir(pictures, { recursive: true })
+await mkdir(storePictures, { recursive: true })
 await $`openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=synora.test -keyout ${work}/key.pem -out ${work}/cert.pem`.quiet()
 serve({ key: await Bun.file(join(work, 'key.pem')).text(), cert: await Bun.file(join(work, 'cert.pem')).text() })
 
@@ -515,6 +517,51 @@ if (run) {
     await page.waitForSelector('.post')
     await shot(page, '17-home-half-width', true)
     await page.close()
+  })
+
+  await check('pictures for the store page, 1280 by 800, with made-up people only', async () => {
+    const before = await worker.evaluate(() => chrome.storage.local.get(['accounts']))
+    await worker.evaluate(
+      (people) =>
+        chrome.storage.local.set({
+          accounts: people.flatMap(({ handle, name }) => [
+            { site: 'x', handle, name, group: name, list: 'Neighbours' },
+            { site: 'instagram', handle, name, group: name, list: 'Neighbours' },
+          ]),
+        }),
+      NEIGHBOURS,
+    )
+    const page = await browser.newPage()
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })
+    await colours(page, 'light')
+    await page.goto(home.url())
+    const take = async (name: string) => {
+      await page.mouse.move(640, 799)
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await Bun.sleep(400)
+      await shot(page, `store-${name}`)
+      await $`cp ${join(pictures, `store-${name}.png`)} ${join(storePictures, `${name}.png`)}`
+    }
+    await page.waitForSelector('.card iframe')
+    await click(page, 'The Winter Garden on Instagram')
+    await Bun.sleep(1500)
+    await take('1-overview')
+    await click(page, 'Feed')
+    await says(page, 'since yesterday')
+    await take('2-feed')
+    await click(page, 'Sites')
+    await take('3-workspaces')
+    await click(page, 'Overview')
+    await click(page, 'Add accounts')
+    await take('4-lists')
+    await click(page, 'Add accounts')
+    await colours(page, 'dark')
+    await take('5-overview-dark')
+    await page.close()
+    await worker.evaluate((all) => chrome.storage.local.set(all), before)
+    const sizes = (await $`identify -format "%wx%h " ${storePictures}/1-overview.png ${storePictures}/2-feed.png ${storePictures}/3-workspaces.png ${storePictures}/4-lists.png ${storePictures}/5-overview-dark.png`.text()).trim()
+    expect(sizes.split(' ').every((size) => size === '1280x800'), sizes)
+    return sizes
   })
 
   await check('nothing is hard to read, cut off or covered', async () => {

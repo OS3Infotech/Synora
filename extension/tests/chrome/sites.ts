@@ -47,12 +47,29 @@ ${feeds[name].items
   .join('\n')}
 </channel></rss>`
 
+/** Made-up people for the pictures of the store page, which show nobody's real posts. */
+export const NEIGHBOURS = [
+  { handle: 'harbour_library_demo', name: 'Harbour Library', posts: ['The ferry is painted, the shelves are in, and the first readers come aboard on Monday.', 'Lost: one bookmark, blue, last seen in a cookbook.', 'We are open until eight tonight. The kettle is on.'] },
+  { handle: 'winter_garden_demo', name: 'The Winter Garden', posts: ['Snowdrops are up early this year. Look under the hedge.', 'Garlic goes in today. Broad beans can wait for a dry morning.', 'Free seed swap on Saturday, by the greenhouse.'] },
+  { handle: 'tram_four_demo', name: 'Tram Four', posts: ['Night trams start in January, every twenty minutes until six.', 'The old bell is back. You will hear it before you see us.', 'Thank you for 1 million rides this year.'] },
+  { handle: 'crane_cafe_demo', name: 'Crane Café', posts: ['Soup today: leek and potato. The view is included.', 'We found a table for the top deck. Now to get it up there.', 'Closed on Thursday for the wind.'] },
+  { handle: 'slow_letters_demo', name: 'Slow Letters', posts: ['New letter: what a ferry full of books says about a city.', 'Three habits that kept my notebook going.', 'A quiet evening, a long read, no notifications.'] },
+]
+
 /** Stands in for the pages X and Instagram make for showing a profile on other sites. */
 const embedOf = (host: string, path: string) => {
   const x = host === 'syndication.twitter.com'
   const handle = decodeURIComponent(path.split('/').filter(Boolean)[x ? 3 : 0] ?? '').replace(/[^\w.]/g, '')
   const hue = [...handle].reduce((sum, char) => sum + char.charCodeAt(0) * 7, 0) % 360
   const box = (index: number, style: string) => `<div style="background:hsl(${hue + index * 25} 45% ${45 + (index % 3) * 12}%);${style}"></div>`
+  const neighbour = NEIGHBOURS.find((item) => item.handle === handle)
+  if (neighbour) {
+    const head = `<div style="display:flex;gap:10px;align-items:center;padding:14px"><span style="width:38px;height:38px;border-radius:50%;background:hsl(${hue} 45% 45%)"></span><span><b>${neighbour.name}</b><br><span style="color:#566">@${handle}</span></span></div>`
+    const list = x
+      ? neighbour.posts.map((post, index) => `<article style="padding:12px 14px;border-top:1px solid #dde"><p style="margin:0 0 10px;line-height:1.4">${post}</p>${index === 0 ? box(index, 'height:130px;border-radius:12px') : ''}</article>`).join('')
+      : `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => box(index, 'aspect-ratio:1')).join('')}</div>`
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${neighbour.name}</title></head><body style="margin:0;font:15px system-ui;background:#fff;color:#111">${head}${list}</body></html>`
+  }
   const body = x
     ? [1, 2, 3, 4, 5].map((index) => `<article style="padding:14px;border-bottom:1px solid #dde"><b>@${handle}</b><p style="margin:4px 0 10px">Made-up post ${index}, as short as such posts are.</p>${index % 2 ? box(index, 'height:120px;border-radius:12px') : ''}</article>`).join('')
     : `<header style="padding:16px"><b>${handle}</b><br>Made-up profile</header><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px">${[1, 2, 3, 4, 5, 6].map((index) => box(index, 'aspect-ratio:1')).join('')}</div>`
