@@ -86,3 +86,18 @@ test('Synora reads back its own backup, and adds nothing twice', () => {
   expect(again.workspaces[0]).toMatchObject({ name: 'Morning', layout: 'tiles', sites: state.workspaces[0].sites })
   expect(mergeImport(state, again)).toEqual({ sources: state.sources, accounts: state.accounts, sites: state.sites, workspaces: state.workspaces })
 })
+
+test('followed words, Hacker News, GitHub and Telegram come back from a backup, and made-up ones do not', () => {
+  const sources = [
+    { site: 'words', handle: 'Claude Code', name: 'Claude', topic: 'AI' },
+    { site: 'hackernews', handle: 'top' },
+    { site: 'github', handle: 'trending/python?since=weekly' },
+    { site: 'github', handle: 'ollama/ollama' },
+    { site: 'telegram', handle: 'telegram' },
+  ]
+  const read = (all: unknown[]) => readBackup(JSON.stringify({ kind: 'synora-extension', version: 1, sources: all }))
+  const back = read(sources)
+  expect(back.sources.map(({ key }) => key)).toEqual(['words:claude code', 'hackernews:top', 'github:trending/python?since=weekly', 'github:ollama/ollama', 'telegram:telegram'])
+  expect(back.sources[0]).toMatchObject({ name: 'Claude', topic: 'AI', handle: 'Claude Code' })
+  expect(read([...sources, { site: 'github', handle: '../login' }, { site: 'telegram', handle: 'a b' }, { site: 'hackernews', handle: 'nothing' }, { site: 'words', handle: '?!' }]).skipped).toBe(4)
+})

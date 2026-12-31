@@ -52,6 +52,9 @@ export const STARTER_WORKSPACES: Omit<Workspace, 'id'>[] = [
 
 export interface StarterPack {
   topic: string
+  /** What it is called when that is not its topic, and what is in it. */
+  title?: string
+  about?: string
   links: { name: string; url: string }[]
 }
 
@@ -97,7 +100,7 @@ export const STARTER_PACKS: StarterPack[] = [
   {
     topic: 'Developers',
     links: [
-      { name: 'Hacker News', url: 'https://news.ycombinator.com/rss' },
+      { name: 'Hacker News', url: 'https://news.ycombinator.com/' },
       { name: 'The GitHub Blog', url: 'https://blog.github.com/feed/' },
       { name: 'Stack Overflow Blog', url: 'https://stackoverflow.blog/feed/' },
       { name: 'DEV Community', url: 'https://dev.to/feed' },
@@ -171,6 +174,24 @@ export const STARTER_PACKS: StarterPack[] = [
     links: [
       { name: 'BBC Sport', url: 'https://feeds.bbci.co.uk/sport/rss.xml' },
       { name: 'ESPNcricinfo', url: 'https://www.cricinfo.com/rss/content/story/feeds/0.xml' },
+    ],
+  },
+]
+
+/** What shows more than a feed can. */
+export const MORE_SOURCES: StarterPack[] = [
+  { title: 'Hacker News', about: 'The front page, with points and top comments', topic: 'Developers', links: [{ name: 'Hacker News', url: 'https://news.ycombinator.com/' }] },
+  { title: 'GitHub trending', about: 'The repositories that got the most stars today', topic: 'Developers', links: [{ name: 'GitHub trending', url: 'https://github.com/trending' }] },
+  {
+    title: 'AI tool releases',
+    about: 'New versions of Claude Code, Codex, Gemini CLI, Ollama and Transformers',
+    topic: 'AI tools',
+    links: [
+      { name: 'Claude Code', url: 'https://github.com/anthropics/claude-code' },
+      { name: 'Codex', url: 'https://github.com/openai/codex' },
+      { name: 'Gemini CLI', url: 'https://github.com/google-gemini/gemini-cli' },
+      { name: 'Ollama', url: 'https://github.com/ollama/ollama' },
+      { name: 'Transformers', url: 'https://github.com/huggingface/transformers' },
     ],
   },
 ]

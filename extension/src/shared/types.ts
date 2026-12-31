@@ -1,10 +1,19 @@
-import type { WatchPost, WatchSite } from '@/lib/watch/types'
+import type { WatchPost, WatchProfileInfo, WatchSite } from '@/lib/watch/types'
 
 /** The sites whose posts Synora shows in the feed, each through a feed or an open API made for it. */
 export const FEED_SITES = ['rss', 'medium', 'substack', 'wordpress', 'bluesky', 'mastodon'] as const
-export type FeedSite = (typeof FEED_SITES)[number]
+export type SharedSite = (typeof FEED_SITES)[number]
 
-export const isFeedSite = (site: WatchSite): site is FeedSite => (FEED_SITES as readonly string[]).includes(site)
+/** Sources that only the extension has, read by src/feed/own.ts. 'words' is a word or phrase, looked for in the news and on Bluesky. */
+export const OWN_SITES = ['words', 'hackernews', 'github', 'telegram'] as const
+export type OwnSite = (typeof OWN_SITES)[number]
+
+export type FeedSite = SharedSite | OwnSite
+/** Where a post itself is from: what followed words find is news, or a post on Bluesky. */
+export type PostSite = WatchSite | Exclude<OwnSite, 'words'> | 'news'
+
+export const isFeedSite = (site: string): site is SharedSite => (FEED_SITES as readonly string[]).includes(site)
+export const isOwnSite = (site: string): site is OwnSite => (OWN_SITES as readonly string[]).includes(site)
 
 /** A source someone follows. Written by the pages only; what the last check told is in SourceStatus. */
 export interface Source {
@@ -30,14 +39,36 @@ export interface SourceStatus {
   lastSuccessAt?: number
   retryAfter?: number
   error?: SourceError
+  /** Of a source that is read in several places, the ones that did not answer. */
+  missed?: string[]
 }
 
-export interface StoredPost extends WatchPost {
+export interface StoredPost extends Omit<WatchPost, 'site'> {
+  site: PostSite
   /** The key of the source it came from. */
   source: string
+  /** Who published or wrote it, where its source brings many together. */
+  by?: string
+  /** What its site tells of it: its points, its stars, how often it was seen. */
+  facts?: string
+  /** Where it is talked about, when that is another page than its own. */
+  discussion?: { url: string; count: number }
+  /** What is said there, best first. */
+  comments?: { by: string; text: string }[]
   read?: boolean
   /** Its site gave no date, so its time is when Synora first saw it. */
   undated?: boolean
+}
+
+export type FetchedPost = Omit<StoredPost, 'key' | 'source' | 'firstSeenAt' | 'read'> & { repostedAtUnknown?: boolean }
+
+/** What a check of a source found. */
+export interface FeedResult {
+  info: WatchProfileInfo
+  posts: FetchedPost[]
+  /** In order of rank and not of time: a post that was not there before is news, however old it is. */
+  ranked?: boolean
+  missed?: string[]
 }
 
 /** A site or profile that opens in one click. */

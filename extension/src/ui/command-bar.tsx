@@ -1,11 +1,11 @@
 /** One box for everything: a link to follow or keep, or words to find a site, a workspace or a post by. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { accountEmbed } from '../shared/accounts'
-import { classifyLink, hostLabel, sourceName } from '../shared/links'
+import { classifyLink, followWords, hostLabel, sourceName } from '../shared/links'
 import { MORE_SITES, SEARCH_ELSEWHERE } from '../shared/sites'
-import type { State, StoredPost } from '../shared/types'
+import type { FeedSite, State, StoredPost } from '../shared/types'
 import { matchesPost, wordsOf } from './find'
-import { followLink, showAccount, openSite, saveLink, startWorkspace, type Here, type Show } from './actions'
+import { followLink, nameOf, showAccount, openSite, saveLink, startWorkspace, WORDS_NOTE, type Here, type Show } from './actions'
 import { Icon, plural } from './parts'
 
 interface Option {
@@ -24,6 +24,12 @@ interface Props {
 }
 
 const LIST_ID = 'command-options'
+
+const FOLLOW_HINTS: Partial<Record<FeedSite, string>> = {
+  hackernews: 'Its stories show in your feed, with their points and top comments.',
+  github: 'Shows in your feed.',
+  telegram: 'Telegram. The posts of a public channel show in your feed.',
+}
 
 export function linkOptions(input: string, here: Here, show: Show): Option[] | undefined {
   const link = classifyLink(input)
@@ -53,7 +59,7 @@ export function linkOptions(input: string, here: Here, show: Show): Option[] | u
   }
   if (link.kind === 'feed') {
     return [
-      { id: 'follow', title: `Follow ${link.label}`, hint: `${link.siteName}. Its posts show in your feed. Chrome asks you to allow it first.`, run: () => void followLink(link, here, show) },
+      { id: 'follow', title: `Follow ${link.label}`, hint: `${FOLLOW_HINTS[link.target.site] ?? `${link.siteName}. Its posts show in your feed.`} Chrome asks you to allow it first.`, run: () => void followLink(link, here, show) },
       openNow,
     ]
   }
@@ -92,15 +98,18 @@ export function CommandBar({ state, posts, here, show, onFilter }: Props) {
     const byKey = new Map(state.sources.map((source) => [source.key, sourceName(source, state.status[source.key])]))
     const inFeed = posts.filter((post) => matchesPost(post, byKey.get(post.source), words)).length
     const feed = inFeed ? [{ id: 'feed', title: `Show ${plural(inFeed, 'post')} with “${input.trim()}”`, hint: 'In your feed', run: () => onFilter(input.trim()) }] : []
-    return [
-      ...found.slice(0, 5),
-      ...feed,
-      ...SEARCH_ELSEWHERE.map(({ title, template }) => ({
-        id: `search-${title}`,
-        title: `Search ${title} for “${input.trim()}”`,
-        run: () => void openSite(template.replace('%s', encodeURIComponent(input.trim())), title, here, show),
-      })),
-    ]
+    const searches: Option[] = SEARCH_ELSEWHERE.map(({ title, template }) => ({
+      id: `search-${title}`,
+      title: `Search ${title} for “${input.trim()}”`,
+      run: () => void openSite(template.replace('%s', encodeURIComponent(input.trim())), title, here, show),
+    }))
+    const toFollow = followWords(input)
+    const follow: Option[] =
+      toFollow && !state.sources.some(({ key }) => key === `words:${toFollow.target.handle.toLowerCase()}`)
+        ? [{ id: 'follow-words', title: `Follow ${nameOf(toFollow)}`, hint: `News and Bluesky posts with ${words.length > 1 ? 'this phrase' : 'this word'} join your feed. ${WORDS_NOTE}`, run: () => void followLink(toFollow, here, show) }]
+        : []
+    // After the first search, so that Enter does what it did before there was anything to follow.
+    return [...found.slice(0, 5), ...feed, searches[0], ...follow, ...searches.slice(1)]
   }, [input, state, posts, here, show, onFilter])
 
   useEffect(() => setActive(0), [input])
@@ -137,12 +146,12 @@ export function CommandBar({ state, posts, here, show, onFilter }: Props) {
         id="command"
         type="text"
         role="combobox"
-        aria-label="Paste a profile link, or search"
+        aria-label="Paste a link, or type words to search or follow"
         aria-expanded={shown}
         aria-controls={LIST_ID}
         aria-autocomplete="list"
         aria-activedescendant={shown ? `${LIST_ID}-${active}` : undefined}
-        placeholder="Paste a profile or site link, or search"
+        placeholder="Paste a link, or type words to search or follow"
         autocomplete="off"
         spellcheck={false}
         value={input}

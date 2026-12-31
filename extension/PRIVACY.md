@@ -1,6 +1,6 @@
 # Synora for Chrome: privacy policy
 
-Last updated: 29 December 2026
+Last updated: 31 December 2026
 
 This policy covers the Synora extension for Chrome, made by OS3 Infotech. It does not cover the Synora desktop or mobile apps.
 
@@ -8,8 +8,8 @@ This policy covers the Synora extension for Chrome, made by OS3 Infotech. It doe
 
 ## What Synora keeps on your computer
 
-- The sources you follow, the social accounts on your overview, which social sites' sign-in pages you opened from Synora, your sites, your workspaces, your topics and your settings.
-- Posts from your sources: their text, links, dates and picture addresses, up to 100 for each source, and which ones you have read.
+- The sources and the words you follow, the social accounts on your overview, which social sites' sign-in pages you opened from Synora, your sites, your workspaces, your topics and your settings.
+- Posts from your sources: their text, links, dates, picture addresses, points and top comments, up to 100 for each source, and which ones you have read.
 - The posts you save.
 - When each source was last checked, and whether that worked.
 - Until you close Chrome, which tabs Synora opened for which site.
@@ -19,6 +19,8 @@ This is kept in the storage that Chrome gives each extension. Synora adds no enc
 ## What leaves your computer
 
 - **Reading your sources.** Synora asks each site you follow for its latest posts, over a secure connection and without your cookies for that site. For a Bluesky account it asks Bluesky's public service, and for a Mastodon account it asks that account's server. When you ask Synora to look for a feed on a page, it reads that page. As with any visit, the site sees your IP address and your browser version.
+- **Words you follow.** When you follow a word or phrase, Synora sends it to Google News and to Bluesky's public search each time it checks, about once an hour unless you change that, until you stop following it. It sends them without your cookies, so not as your Google or Bluesky account. They see your IP address and your browser version, and Google News is asked for the edition of your browser's language. Synora says this where you add the words.
+- **Hacker News, GitHub and Telegram.** Synora asks Hacker News for its stories and their top comments, GitHub for its trending list and the releases of projects you follow, and Telegram for the public page of channels you follow. It does so without your cookies for those sites.
 - **X, Instagram and Staying Ahead on the overview.** When you add an X or Instagram account, its latest posts load inside Synora from a page that X or Instagram makes for that purpose. A Staying Ahead card loads that site's own page. The site sees your visit as it does on its own pages: your IP address, your browser version, and its cookies if your cookie settings allow that, so it can know who you are if you are signed in. Synora does not read those posts or keep them.
 - **Pictures in posts.** Chrome loads these from wherever the post keeps them, which can be another site. That site sees your IP address, and Chrome may send it cookies if your cookie settings allow that.
 - **Searches.** When you choose "Search Google for…" or another search site, your words go to that site.

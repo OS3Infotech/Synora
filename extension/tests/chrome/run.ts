@@ -13,7 +13,7 @@ import { cp, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launch, type Browser, type Page, type Target, type WebWorker } from 'puppeteer-core'
 import { look } from './look'
-import { NEIGHBOURS, publish, PORT, serve } from './sites'
+import { NEIGHBOURS, OWN_HOSTS, publish, PORT, serve } from './sites'
 
 const root = join(import.meta.dir, '..', '..')
 const work = join(root, 'chrome-test')
@@ -97,7 +97,7 @@ async function start(path: string, profile: string): Promise<Run> {
       '--no-first-run',
       '--lang=en-US',
       // The embeds of X and Instagram are made up here too, so that the pictures hold nobody's posts.
-      `--host-resolver-rules=MAP *.synora.test 127.0.0.1:${PORT}, MAP syndication.twitter.com 127.0.0.1:${PORT}, MAP www.instagram.com 127.0.0.1:${PORT}, MAP stayingahead.ai 127.0.0.1:${PORT}`,
+      `--host-resolver-rules=MAP *.synora.test 127.0.0.1:${PORT}, MAP syndication.twitter.com 127.0.0.1:${PORT}, MAP www.instagram.com 127.0.0.1:${PORT}, MAP stayingahead.ai 127.0.0.1:${PORT}, ${OWN_HOSTS.map((host) => `MAP ${host} 127.0.0.1:${PORT}`).join(', ')}`,
       '--ignore-certificate-errors',
     ],
   })
@@ -228,7 +228,7 @@ await cp(dist, open, { recursive: true })
 const manifest = await Bun.file(join(open, 'manifest.json')).json()
 manifest.permissions.push('tabGroups')
 manifest.optional_permissions = manifest.optional_permissions.filter((item: string) => item !== 'tabGroups')
-manifest.host_permissions = ['https://*.synora.test/*']
+manifest.host_permissions = ['https://*.synora.test/*', ...OWN_HOSTS.map((host) => `https://${host}/*`), 'https://www.github.com/*', 'https://www.t.me/*']
 await Bun.write(join(open, 'manifest.json'), JSON.stringify(manifest))
 
 let run: Run | undefined
@@ -343,6 +343,47 @@ if (run) {
     await click(home, 'Everyone')
     await click(home, 'Feed')
     return `${first} of 19 loaded at first, all of them after scrolling`
+  })
+
+  await check('words, Hacker News, GitHub and Telegram are followed, and show what is theirs', async () => {
+    await click(home, 'Discover')
+    await says(home, 'Synora sends the words to Google News and Bluesky')
+    await home.type('.words input', 'harbour')
+    await shot(home, '31-discover-words')
+    await home.keyboard.press('Enter')
+    await says(home, 'Following “harbour”. Its latest 3 posts are in your feed.')
+    await click(home, 'Hacker NewsThe front page')
+    await says(home, 'Following Hacker News.')
+    await click(home, 'GitHub trendingThe repo')
+    await says(home, 'Following GitHub trending.')
+    await click(home, 'Feed')
+    for (const link of ['github.com/demo/tram-bell', 't.me/harbour_demo']) {
+      await command(home, link)
+      await home.keyboard.press('Enter')
+      await says(home, 'in your feed.')
+      await click(home, 'Dismiss')
+    }
+    const wanted = ['The Made-up Times · News', 'Crane Café · Bluesky', '1,240 likes', '312 points', '2 comments', 'made_up_reader The trick is', '770 stars today', 'tram-bell v2.0', 'The first one leaves at 00:20', '2.1K views']
+    for (const words of wanted) await says(home, words)
+    await home.evaluate(() => scrollTo(0, 0))
+    await shot(home, '32-feed-new-sources', true)
+    await colours(home, 'dark')
+    await shot(home, '33-feed-new-sources-dark', true)
+    await colours(home, 'light')
+    await command(home, 'slow trams')
+    await shot(home, '34-follow-from-the-box')
+    await home.keyboard.press('Escape')
+    await click(home, '“harbour”')
+    await home.waitForSelector('.source-details')
+    await shot(home, '35-followed-words')
+    // The pictures below are of what was there before.
+    const { sources } = (await worker.evaluate(() => chrome.storage.local.get(['sources']))) as { sources: { key: string }[] }
+    const mine = sources.map(({ key }) => key).filter((key) => /^(?:words|hackernews|github|telegram):/.test(key))
+    expect(mine.length === 5, `These were followed: ${mine.join(', ')}`)
+    for (const key of mine) await home.evaluate((gone) => (globalThis as any).chrome.runtime.sendMessage({ name: 'unfollow', args: { key: gone } }), key)
+    await click(home, 'Feed')
+    await until(async () => !(await text(home)).includes('tram-bell'), 'their posts to go')
+    return mine.join(', ')
   })
 
   await check('the keyboard goes through the feed', async () => {

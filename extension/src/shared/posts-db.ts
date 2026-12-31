@@ -1,7 +1,7 @@
 /** Posts, in IndexedDB. A post is kept once for each source that has it; saved posts are kept apart, for good. */
 import { mergeWatchPosts, postKey } from '@/lib/watch/posts'
-import type { WatchFetchResult } from '@/lib/watch/types'
-import type { StoredPost } from './types'
+import type { WatchFetchResult, WatchPost } from '@/lib/watch/types'
+import type { FetchedPost, StoredPost } from './types'
 
 const POSTS = 'posts'
 const SAVED = 'saved'
@@ -52,11 +52,13 @@ async function run<T>(mode: IDBTransactionMode, work: (tx: IDBTransaction) => Pr
 const ofSource = (tx: IDBTransaction, source: string): Promise<StoredPost[]> =>
   asked(tx.objectStore(POSTS).index('source').getAll(source))
 
+const keyOf = (post: { site: string; id: string }) => postKey(post as Pick<WatchPost, 'site' | 'id'>)
+
 /** Adds what a check found, and tells which posts are news. Read marks stay as they are. */
 export const mergePosts = (
   source: string,
-  fetched: WatchFetchResult['posts'],
-  options: { now: number; initial: boolean; max: number },
+  fetched: FetchedPost[],
+  options: { now: number; initial: boolean; max: number; /** See FeedResult. */ ranked?: boolean },
 ): Promise<StoredPost[]> =>
   run('readwrite', async (tx) => {
     const store = tx.objectStore(POSTS)
@@ -64,10 +66,16 @@ export const mergePosts = (
     // Without a date, a post has the time of the check. It keeps the first one, or it would be new for ever.
     const firstTimes = new Map(existing.map((post) => [post.key, post.createdAtMs]))
     const timed = fetched.map((post) => {
-      const first = (post as Partial<StoredPost>).undated ? firstTimes.get(postKey(post)) : undefined
+      const first = post.undated ? firstTimes.get(keyOf(post)) : undefined
       return first === undefined ? post : { ...post, createdAtMs: first }
     })
-    const { posts, fresh } = mergeWatchPosts(existing, timed, options)
+    // It asks nothing of a site's name but whether it is X, and carries along what it does not know.
+    const merged = mergeWatchPosts(existing as WatchPost[], timed as WatchFetchResult['posts'], options) as { posts: StoredPost[]; fresh: StoredPost[] }
+    let { posts, fresh } = merged
+    if (options.ranked && !options.initial) {
+      posts = posts.map((post) => (firstTimes.has(post.key) ? post : { ...post, firstSeenAt: options.now }))
+      fresh = posts.filter((post) => !firstTimes.has(post.key))
+    }
     const kept = new Set(posts.map((post) => post.key))
     for (const post of existing) if (!kept.has(post.key)) store.delete([source, post.key])
     for (const post of posts) store.put({ ...post, source })

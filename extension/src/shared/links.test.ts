@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { accountEmbed, accountKey, accountOf, accountPage, addAccounts, peopleOf } from './accounts'
 import { addPack, AI_ACCOUNTS, AI_PACKS, packAccounts } from './ai-list'
-import { classifyLink, makeSource, parseLink, safeUrl, sourcePage, withTwins } from './links'
+import { classifyLink, followWords, makeSource, parseLink, safeUrl, sourceName, sourcePage, withTwins } from './links'
 import { DEFAULT_SITES, MORE_SITES, STARTER_PACKS, STARTER_WORKSPACES } from './sites'
 
 const feed = (input: string) => {
@@ -131,4 +131,40 @@ test('what Synora starts with is all usable', () => {
   for (const { url } of sites) expect(safeUrl(url)).toBe(url)
   expect(new Set(sites.map(({ id }) => id)).size).toBe(sites.length)
   expect(STARTER_WORKSPACES.every(({ sites: panes }) => panes.length === 4)).toBe(true)
+})
+
+describe('the extension’s own sources', () => {
+  const target = (link: string) => {
+    const kind = classifyLink(link)
+    return kind?.kind === 'feed' ? `${kind.target.site}:${kind.target.handle}` : kind?.kind
+  }
+
+  test('Hacker News, by its lists', () => {
+    expect(target('news.ycombinator.com')).toBe('hackernews:top')
+    expect(target('https://news.ycombinator.com/best')).toBe('hackernews:best')
+    expect(target('https://news.ycombinator.com/item?id=1')).toBe('lookup')
+  })
+
+  test('GitHub, by a project’s releases or what is trending', () => {
+    expect(target('https://github.com/ollama/ollama')).toBe('github:ollama/ollama')
+    expect(target('https://github.com/ollama/ollama/releases/tag/v1')).toBe('github:ollama/ollama')
+    expect(target('https://github.com/ollama/ollama/releases.atom')).toBe('github:ollama/ollama')
+    expect(target('https://github.com/trending')).toBe('github:trending')
+    expect(target('https://github.com/trending/Python?since=weekly&spoken_language_code=en')).toBe('github:trending/python?since=weekly')
+    expect(target('https://github.com/ollama/ollama/commits/main.atom')).toBe('rss:https://github.com/ollama/ollama/commits/main.atom')
+    for (const other of ['https://github.com/ollama', 'https://github.com/ollama/ollama/issues', 'https://github.com/topics/ai', 'https://github.com/trending/developers']) expect(target(other)).toBe('lookup')
+  })
+
+  test('Telegram, when it is a channel', () => {
+    expect(target('https://t.me/telegram')).toBe('telegram:telegram')
+    expect(target('t.me/s/durov/12')).toBe('telegram:durov')
+    for (const other of ['https://t.me/+AbCdEf', 'https://t.me/joinchat/AbCdEf', 'https://t.me/share/url?url=x']) expect(target(other)).toBe('tab')
+  })
+
+  test('are named, and ask only for what they read', () => {
+    expect(followWords('  “claude   code” ')).toMatchObject({ target: { site: 'words', handle: 'claude code' }, label: '“claude code”', origins: ['https://news.google.com/*', 'https://api.bsky.app/*'] })
+    expect(followWords(' ?! ')).toBeUndefined()
+    expect(makeSource({ site: 'words', handle: 'Anthropic' }).key).toBe('words:anthropic')
+    expect(sourceName(makeSource({ site: 'github', handle: 'trending/c%2B%2B?since=weekly' }))).toBe('GitHub trending, c++, this week')
+  })
 })

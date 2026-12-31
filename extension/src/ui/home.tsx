@@ -1,13 +1,12 @@
 import { render } from 'preact'
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
-import { watchSiteLabels } from '@/lib/watch/types'
-import { hostLabel, sourceName, sourceOrigins, sourcePage, withTwins } from '../shared/links'
+import { hostLabel, siteLabels, sourceName, sourceOrigins, sourcePage, withTwins } from '../shared/links'
 import { ask } from '../shared/messages'
 import { askOrigins, missingOrigins, releaseOrigins } from '../shared/permissions'
 import { isUnread, setSaved } from '../shared/posts-db'
 import { postsChanged, updateState } from '../shared/store'
 import type { Source, State, StoredPost } from '../shared/types'
-import { openSite, PROBLEMS, type Here } from './actions'
+import { openSite, PROBLEMS, WORDS_NOTE, type Here } from './actions'
 import { CommandBar } from './command-bar'
 import { Digest } from './digest'
 import { Discover, TopicPacks } from './discover'
@@ -287,7 +286,7 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
           onDiscover={() => go({ kind: 'discover' })}
         />
 
-        {current.kind === 'discover' && <Discover state={state} show={setNotice} />}
+        {current.kind === 'discover' && <Discover state={state} here={here} show={setNotice} />}
 
         {current.kind === 'sites' && (
           <>
@@ -380,8 +379,7 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
 function SourceDetails({ source, data, here, show, onGone }: { source: Source; data: Data; here: Here; show: (notice: NoticeContent | undefined) => void; onGone: () => void }) {
   const status = data.state.status[source.key]
   const name = sourceName(source, status)
-  const setTopic = (topic: string) =>
-    updateState('sources', (sources) => sources.map((item) => (item.key === source.key ? { ...item, topic: topic.trim() || undefined } : item)))
+  const change = (patch: Partial<Source>) => updateState('sources', (sources) => sources.map((item) => (item.key === source.key ? { ...item, ...patch } : item)))
   const stop = async () => {
     await ask('unfollow', { key: source.key })
     await releaseOrigins(withTwins(sourceOrigins(source)), withTwins(data.state.sources.filter(({ key }) => key !== source.key).flatMap(sourceOrigins)))
@@ -391,12 +389,17 @@ function SourceDetails({ source, data, here, show, onGone }: { source: Source; d
   return (
     <div class="source-details">
       <span class="quiet">
-        {watchSiteLabels[source.site]}
+        {siteLabels[source.site]}
         {status?.lastSuccessAt ? ` · read ${new Date(status.lastSuccessAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : ' · not read yet'}
       </span>
       <label>
+        <span>Name</span>
+        {/* Emptied, it is called what its site calls it again. */}
+        <input type="text" key={`${source.key}|${name}`} defaultValue={name} maxLength={80} onChange={(event) => void change({ name: event.currentTarget.value.trim() || undefined })} />
+      </label>
+      <label>
         <span>Topic</span>
-        <input type="text" list="topics" key={source.key} defaultValue={source.topic} placeholder="None" maxLength={60} onChange={(event) => void setTopic(event.currentTarget.value)} />
+        <input type="text" list="topics" key={source.key} defaultValue={source.topic} placeholder="None" maxLength={60} onChange={(event) => void change({ topic: event.currentTarget.value.trim() || undefined })} />
         <datalist id="topics">
           {[...new Set(data.state.sources.flatMap(({ topic }) => topic ?? []))].map((topic) => (
             <option key={topic} value={topic} />
@@ -410,6 +413,8 @@ function SourceDetails({ source, data, here, show, onGone }: { source: Source; d
         Stop following
       </button>
       {status?.error && status.error !== 'permission' && <p class="problem">The last check didn’t work. {PROBLEMS[status.error]}</p>}
+      {!status?.error && Boolean(status?.missed?.length) && <p class="problem">{status!.missed!.join(' and ')} did not answer the last check. The rest is up to date.</p>}
+      {source.site === 'words' && <p class="quiet">{WORDS_NOTE}</p>}
     </div>
   )
 }
@@ -419,7 +424,7 @@ function FirstRun({ state, show }: { state: State; show: (notice: NoticeContent 
     <div class="first-run">
       <h3>Fill your feed</h3>
       <p>
-        Pick the topics you care about. Or paste a link in the box at the top: blogs, newsletters, Medium, Substack, WordPress, Bluesky and Mastodon show their posts here.
+        Pick the topics you care about. Or paste a link in the box at the top: blogs, newsletters, Medium, Substack, WordPress, Bluesky, Mastodon, GitHub projects and public Telegram channels show their posts here. Words you type there can be followed too.
       </p>
       <TopicPacks state={state} show={show} />
       <p class="quiet">

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       live:
-        description: Look at the real embeds of X and Instagram
+        description: Look at the real embeds of X and Instagram, and follow real sources
         type: boolean
         default: false
       feeds:
@@ -54,6 +54,7 @@ jobs:
         continue-on-error: true
         run: |
           bun tests/chrome/feeds.ts
+          xvfb-run -a bun tests/chrome/sources.ts
           xvfb-run -a bun tests/chrome/live.ts
         env:
           EXTRA_FEEDS: ${{ inputs.feeds }}

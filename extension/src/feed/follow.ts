@@ -1,6 +1,6 @@
 /** Following a pasted link, in the worker: it is read first, and followed only when it has posts to show. */
-import { sourceOrigins, type FeedTarget, type LinkKind, makeSource } from '../shared/links'
-import { missingOrigins } from '../shared/permissions'
+import { sourceOrigins, withTwins, type FeedTarget, type LinkKind, makeSource } from '../shared/links'
+import { missingOrigins, releaseOrigins } from '../shared/permissions'
 import { deletePosts, postsCount } from '../shared/posts-db'
 import { postsChanged, readState, updateState } from '../shared/store'
 import type { Source, SourceError } from '../shared/types'
@@ -8,7 +8,7 @@ import { keepPosts, updateBadge } from './check'
 import { FeedError, fetchSource, findFeed } from './fetch'
 
 export type FollowResult =
-  | { ok: true; key: string; already: boolean; posts: number }
+  | { ok: true; key: string; already: boolean; posts: number; missed?: string[] }
   | { ok: false; error: SourceError; /** Chrome has to allow this address first. */ origin?: string }
 
 type Followable = Extract<LinkKind, { kind: 'feed' | 'lookup' }>
@@ -46,7 +46,7 @@ export async function follow(link: Followable, extra: Partial<Pick<Source, 'name
     await keepPosts(added, result)
     await postsChanged()
     await updateBadge()
-    return { ok: true, key: added.key, already: false, posts: result.posts.length }
+    return { ok: true, key: added.key, already: false, posts: result.posts.length, missed: result.missed }
   } catch (error) {
     if (error instanceof FeedError) return { ok: false, error: error.code, origin: error.origin }
     console.error('Synora could not follow a link', error)
@@ -60,4 +60,18 @@ export async function unfollow(key: string): Promise<void> {
   await deletePosts(key)
   await postsChanged()
   await updateBadge()
+}
+
+/** Sources that a newer kind does better, by what follows them now. */
+const REPLACED: Record<string, string> = { 'hackernews:top': 'rss:https://news.ycombinator.com/rss' }
+
+/** Lets go of the plain feed of a site once the better source for it has been read, so that nothing shows twice. */
+export async function dropReplaced(): Promise<void> {
+  const { sources, status } = await readState()
+  for (const [newer, older] of Object.entries(REPLACED)) {
+    const gone = sources.find(({ key }) => key === older)
+    if (!gone || !status[newer]?.lastSuccessAt || !sources.some(({ key }) => key === newer)) continue
+    await unfollow(older)
+    await releaseOrigins(withTwins(sourceOrigins(gone)), withTwins(sources.filter(({ key }) => key !== older).flatMap(sourceOrigins)))
+  }
 }

@@ -1,6 +1,6 @@
 /** The background worker: checks the feeds, keeps the badge, and opens sites for the pages. */
 import { checkSources, updateBadge } from './feed/check'
-import { follow, unfollow } from './feed/follow'
+import { dropReplaced, follow, unfollow } from './feed/follow'
 import { safeUrl } from './shared/links'
 import type { Message, Reply } from './shared/messages'
 import { markRead } from './shared/posts-db'
@@ -22,12 +22,17 @@ async function handle(message: Message): Promise<unknown> {
   switch (message.name) {
     case 'follow': {
       const { link, name, topic } = message.args
-      return follow(link, { name, topic })
+      const result = await follow(link, { name, topic })
+      await dropReplaced()
+      return result
     }
     case 'unfollow':
       return unfollow(message.args.key)
-    case 'check':
-      return checkSources({ manual: true, keys: message.args.keys })
+    case 'check': {
+      const result = await checkSources({ manual: true, keys: message.args.keys })
+      await dropReplaced()
+      return result
+    }
     case 'read':
       await markRead(message.args.keys)
       await postsChanged()

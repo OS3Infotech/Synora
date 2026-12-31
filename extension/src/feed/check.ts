@@ -1,11 +1,10 @@
 /** Checking the sources whose time has come, in the worker. */
 import { dueWatchProfiles } from '@/lib/watch/schedule'
-import type { WatchFetchResult } from '@/lib/watch/types'
 import { sourceName, sourceOrigins } from '../shared/links'
 import { hasPermission } from '../shared/permissions'
 import { deletePosts, isUnread, listPosts, mergePosts } from '../shared/posts-db'
 import { postsChanged, readState, updateState } from '../shared/store'
-import type { Source, SourceStatus, StoredPost } from '../shared/types'
+import type { FeedResult, Source, SourceStatus, StoredPost } from '../shared/types'
 import { FeedError, fetchSource } from './fetch'
 
 export const POSTS_PER_SOURCE = 100
@@ -21,7 +20,7 @@ const setStatus = (key: string, patch: SourceStatus) =>
   updateState('status', (status) => ({ ...status, [key]: { ...status[key], ...patch } }))
 
 /** Keeps what was read of a source; the posts it had when it was first read are not news. */
-export async function keepPosts(source: Source, result: WatchFetchResult): Promise<StoredPost[]> {
+export async function keepPosts(source: Source, result: FeedResult): Promise<StoredPost[]> {
   if (!(await isFollowed(source.key))) return []
   const now = Date.now()
   const { status } = await readState()
@@ -29,6 +28,7 @@ export async function keepPosts(source: Source, result: WatchFetchResult): Promi
     now,
     initial: !status[source.key]?.lastSuccessAt,
     max: POSTS_PER_SOURCE,
+    ranked: result.ranked,
   })
   await setStatus(source.key, {
     ...(result.info.name ? { name: result.info.name } : {}),
@@ -38,6 +38,7 @@ export async function keepPosts(source: Source, result: WatchFetchResult): Promi
     lastSuccessAt: now,
     retryAfter: undefined,
     error: undefined,
+    missed: result.missed?.length ? result.missed : undefined,
   })
   // It can be unfollowed while its posts are being written.
   if (!(await isFollowed(source.key))) {

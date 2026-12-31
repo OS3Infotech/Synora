@@ -40,7 +40,11 @@ const item = (id: string, title: string, at: number) =>
   `<item><guid>${id}</guid><title>${title}</title><link>https://blog.example/${id}</link><pubDate>${new Date(at).toUTCString()}</pubDate><description>About ${title}</description></item>`
 const rss = (...items: string[]) => `<rss version="2.0"><channel><title>Blog</title>${items.join('')}</channel></rss>`
 let web: Record<string, string>
-scope.fetch = async (url: string) => (url in web ? new Response(web[url]) : new Response('', { status: 404 }))
+// An address that ends in * stands for all that start so.
+scope.fetch = async (url: string) => {
+  const key = url in web ? url : Object.keys(web).find((item) => item.endsWith('*') && url.startsWith(item.slice(0, -1)))
+  return key ? new Response(web[key]) : new Response('', { status: 404 })
+}
 
 let home: typeof import('../src/ui/home')
 let panel: typeof import('../src/ui/sidepanel')
@@ -308,6 +312,107 @@ describe('topics', () => {
     expect(fake.held.origins.has('https://krebsonsecurity.com/*')).toBe(false)
     await press('Add topics')
     await says('Topics for your feed')
+  })
+})
+
+describe('followed words and the other sources', () => {
+  const news = (...titles: string[]) =>
+    `<rss><channel><title>Google News</title>${titles.map((title, index) => `<item><title>${title} - The Paper</title><link>https://news.google.com/rss/articles/${title.length}${index}</link><guid>${title}</guid><pubDate>${new Date(Date.now() - (index + 1) * 3_600_000).toUTCString()}</pubDate><source url="https://paper.example">The Paper</source></item>`).join('')}</channel></rss>`
+  const sky = JSON.stringify({
+    posts: [{ uri: 'at://did:plc:abc/app.bsky.feed.post/1', author: { did: 'did:plc:abc', handle: 'ana.example', displayName: 'Ana' }, record: { text: 'Harbour cranes are lovely', createdAt: new Date().toISOString() }, likeCount: 12, indexedAt: new Date().toISOString() }],
+  })
+  const due = (key: string) => store.updateState('status', (status) => ({ ...status, [key]: { ...status[key], lastCheckedAt: 1 } }))
+  const followed = async (key: string) => (await store.readState()).sources.find((source) => source.key === key)
+
+  test('words are followed from Discover, which says where they are sent, and can be named and let go', async () => {
+    web['https://news.google.com/rss/search?q=Harbour+when*'] = news('Harbour gets a crane')
+    web['https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=Harbour*'] = sky
+    await showHome(undefined, 'Discover')
+    await says('Synora sends the words to Google News and Bluesky')
+    const box = await until(() => root.querySelector<HTMLInputElement>('.words input'))
+    box.value = 'Harbour'
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    root.querySelector('.words')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await says('Following “Harbour”. Its latest 2 posts are in your feed.')
+    expect(fake.prompts).toEqual([{ origins: ['https://news.google.com/*', 'https://api.bsky.app/*'] }])
+    await press('Feed')
+    const posts = () => [...root.querySelectorAll('.post')].map((el) => el.textContent!)
+    await until(() => posts().some((text) => text.includes('Harbour gets a crane') && text.includes('The Paper · News')))
+    expect(posts().some((text) => text.includes('Harbour cranes are lovely') && text.includes('Ana · Bluesky') && text.includes('12 likes'))).toBe(true)
+
+    // Something older than the newest is news too, the first time it is found; and what did not answer is told.
+    web['https://news.google.com/rss/search?q=Harbour+when*'] = news('Harbour gets a crane', 'Harbour master retires')
+    delete web['https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=Harbour*']
+    await due('words:harbour')
+    fake.events.alarm.fire({ name: 'check-feeds' })
+    await until(() => [...root.querySelectorAll('.post[data-unread]')].some((el) => el.textContent!.includes('Harbour master retires')), 'the new post')
+    await press(/^“Harbour”1?$/)
+    await says('Bluesky did not answer the last check.')
+    const name = await until(() => root.querySelector<HTMLInputElement>('.source-details input'))
+    name.value = 'The harbour'
+    name.dispatchEvent(new Event('change', { bubbles: true }))
+    await until(async () => (await followed('words:harbour'))?.name === 'The harbour')
+    await press('Stop following')
+    await says('You no longer follow The harbour.')
+    expect(fake.held.origins.has('https://news.google.com/*')).toBe(false)
+    expect(fake.held.origins.has('https://api.bsky.app/*')).toBe(false)
+    await ask('read', {})
+  })
+
+  test('words are offered in the box at the top too, after the search', async () => {
+    await showHome()
+    await type('open harbour data')
+    const options = [...root.querySelectorAll('[role=option]')].map((el) => el.textContent!)
+    expect(options[0]).toStartWith('Search Google for')
+    expect(options[1]).toContain('Follow “open harbour data”')
+    expect(options[1]).toContain('Synora sends the words to Google News and Bluesky')
+    ;[...root.querySelectorAll<HTMLElement>('[role=option]')][1].click()
+    await says('Neither Google News nor Bluesky answered')
+    expect(await followed('words:open harbour data')).toBeUndefined()
+  })
+
+  test('Hacker News shows points and comments, and takes the place of its plain feed', async () => {
+    const plain = 'https://news.ycombinator.com/rss'
+    web[plain] = rss(item('hn', 'The plain feed', Date.now()))
+    fake.held.origins.add('https://news.ycombinator.com/*')
+    await ask('follow', { link: { kind: 'feed', target: { site: 'rss', handle: plain }, label: '', siteName: '', url: plain, pasted: plain, origins: [] } })
+    expect(await followed(`rss:${plain}`)).toBeDefined()
+    const api = 'https://hacker-news.firebaseio.com/v0'
+    web[`${api}/topstories.json`] = '[1]'
+    web[`${api}/item/1.json`] = JSON.stringify({ id: 1, type: 'story', by: 'x', title: 'A floating library', url: 'https://library.example/a', score: 312, descendants: 120, time: Math.floor(Date.now() / 1000), kids: [2] })
+    web[`${api}/item/2.json`] = JSON.stringify({ id: 2, type: 'comment', by: 'reader', text: 'I went on Monday.' })
+    await showHome(undefined, 'Discover')
+    await press(/^Hacker News/)
+    await says('Following Hacker News.')
+    await until(async () => !(await followed(`rss:${plain}`)), 'the plain feed to go')
+    expect(fake.held.origins.has('https://news.ycombinator.com/*')).toBe(false)
+    await press('Feed')
+    const post = await until(() => [...root.querySelectorAll('.post')].find((el) => el.textContent!.includes('A floating library')))
+    expect(post.textContent).toContain('312 points')
+    expect(post.querySelector('.comments')!.textContent).toBe('reader I went on Monday.')
+    ;[...post.querySelectorAll<HTMLElement>('a')].find((el) => el.textContent === '120 comments')!.click()
+    const tab = await until(() => fake.main.tabs.find(({ url }) => url === 'https://news.ycombinator.com/item?id=1'))
+    await fake.chrome.tabs.remove(tab.id)
+  })
+
+  test('a project on GitHub and a Telegram channel are followed by their links', async () => {
+    web['https://github.com/ana/crane/releases.atom'] = `<feed xmlns="http://www.w3.org/2005/Atom"><title>Release notes from crane</title><entry><id>r1</id><updated>${new Date().toISOString()}</updated><link rel="alternate" href="https://github.com/ana/crane/releases/tag/v2"/><title>v2</title></entry></feed>`
+    web['https://t.me/s/harbour'] = `<meta property="og:title" content="Harbour"><div class="tgme_widget_message js-widget_message" data-post="harbour/1"><div class="tgme_widget_message_text js-message_text" dir="auto">The ferry is late</div><time datetime="${new Date().toISOString()}"></time></div>`
+    web['https://t.me/s/some_person'] = '<div class="tgme_page">Send message</div>'
+    await showHome()
+    await type('github.com/ana/crane')
+    expect(root.querySelector('[role=option]')!.textContent).toContain('Follow ana/crane releases')
+    enter()
+    await says('Following ana/crane releases. Its latest 1 post is in your feed.')
+    await says('crane v2')
+    await type('t.me/harbour')
+    enter()
+    await says('Following @harbour on Telegram.')
+    await says('The ferry is late')
+    await type('t.me/some_person')
+    enter()
+    await says('Only public Telegram channels do')
+    for (const key of ['github:ana/crane', 'telegram:harbour', 'hackernews:top']) await ask('unfollow', { key })
   })
 })
 

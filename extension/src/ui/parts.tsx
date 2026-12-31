@@ -122,7 +122,7 @@ export const Notice = ({ tone, text, actions, onClose }: NoticeContent & { onClo
 /** What Synora keeps and what it contacts: the first screen and the settings say the same. */
 export const DataNote = () => (
   <>
-    What you add is kept in this browser. Synora contacts the sites you follow to get posts and pictures, and has no server of its own. X, Instagram and Staying Ahead cards on the overview load from those sites, which see your visit.{' '}
+    What you add is kept in this browser. Synora contacts the sites you follow to get posts and pictures, and has no server of its own. Words you follow are sent to Google News and Bluesky. X, Instagram and Staying Ahead cards on the overview load from those sites, which see your visit.{' '}
     <a href="https://github.com/OS3Infotech/Synora/blob/main/extension/PRIVACY.md" target="_blank" rel="noreferrer">
       Privacy policy
     </a>

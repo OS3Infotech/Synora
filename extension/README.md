@@ -1,6 +1,7 @@
 # Synora for Chrome
 
-One home tab with an overview of the people and companies you follow on X, Instagram, LinkedIn and Reddit, your feed, your sites and your workspaces, and a side panel next to any page. It
+One home tab with an overview of the people and companies you follow on X, Instagram, LinkedIn and Reddit, your feed, your sites and your workspaces, and a side panel next to any page. The feed
+has blogs and newsletters, words you follow in the news and on Bluesky, Hacker News, GitHub and public Telegram channels. It
 replaces the desktop app's window of panes: sites open in Chrome itself, where "Sign in with Google"
 works as it does anywhere.
 
@@ -38,7 +39,8 @@ browser.
 `tests/chrome/run.ts` runs the built extension in a real Chrome, against made-up sites on the same
 machine, and takes pictures. GitHub runs it on every pull request that touches the extension (the
 workflow **Extension in Chrome**), and keeps the pictures with the run. Started by hand with **live**
-ticked, it also looks at the real embeds of X and Instagram (`tests/chrome/live.ts`). It can't sign in to a real site:
+ticked, it also looks at the real embeds of X and Instagram (`tests/chrome/live.ts`), and follows words, Hacker
+News, GitHub and Telegram for real (`tests/chrome/sources.ts`). It can't sign in to a real site:
 try that by hand before a release.
 
 ## How it is put together
@@ -47,6 +49,7 @@ try that by hand before a release.
 | --- | --- |
 | What a pasted link is | `src/shared/links.ts` |
 | Reading feeds, with the parsers of `lib/watch/sites` | `src/feed/fetch.ts` |
+| Followed words, Hacker News, GitHub and Telegram | `src/shared/own-sites.ts`, `src/feed/own.ts` |
 | What the daily digest picks | `src/shared/digest.ts` |
 | Checks, badge, notifications | `src/feed/check.ts` |
 | Opening sites, posts and workspaces | `src/workspace/open.ts` |
@@ -65,8 +68,14 @@ Rules it keeps:
   `src/shared/sites.ts`; `tests/chrome/feeds.ts` asks each of their feeds.
 - Someone's own feeds on X, LinkedIn, Instagram and Reddit open next to Synora, on the sites themselves
   (`src/shared/socials.ts`). Synora does not read them: the sites offer no way to that an extension may use.
-- The feed reads RSS, Atom, Medium, Substack, WordPress, Bluesky and Mastodon. Other sites open as
-  tabs. No page is read with the user's cookies, and no request pretends to be another browser.
+- The feed reads RSS, Atom, Medium, Substack, WordPress, Bluesky, Mastodon, Hacker News and GitHub's
+  releases, each through a feed or an open API. Two public pages have neither and are read as pages:
+  GitHub's trending list, and the web preview of a Telegram channel. If one of them changes its make-up,
+  its source says that it could not be read. Other sites open as tabs. Nothing is read with the user's
+  cookies, and no request pretends to be another browser.
+- Followed words are sent to Google News and Bluesky at each check, and Synora says so where they are added.
+  Google makes its news feeds for personal feed readers, not for commercial use. Bluesky posts that are
+  marked as adult, or whose author asks not to be shown outside Bluesky, are left out.
 - Installing asks for nothing beyond alarms, storage and the side panel. Each source asks for its own
   site when it is added, and gives the access back when the last source on it goes.
 - All code ships in the package.

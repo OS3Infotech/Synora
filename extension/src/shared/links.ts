@@ -3,7 +3,8 @@ import { blogRssUrl } from '@/lib/watch/sites/blog'
 import { getWatchTarget, splitMastodonHandle, watchKey, watchProfileUrl, watchSourceLabel } from '@/lib/watch/target'
 import { watchSiteLabels } from '@/lib/watch/types'
 import { accountName, accountOf } from './accounts'
-import { isFeedSite, type Account, type FeedSite, type Source } from './types'
+import { isTelegramHost, OWN_SITE_LABELS, ownLabel, ownOrigins, ownPage, ownTarget, tidyWords } from './own-sites'
+import { isFeedSite, isOwnSite, type Account, type FeedSite, type Source } from './types'
 
 export interface FeedTarget {
   site: FeedSite
@@ -14,6 +15,12 @@ export type LinkKind =
   | { kind: 'feed'; target: FeedTarget; label: string; siteName: string; url: string; /** As it was pasted. */ pasted: string; origins: string[] }
   | { kind: 'tab'; siteName: string; title: string; url: string; /** When it can be on the overview. */ account?: Pick<Account, 'site' | 'handle'> }
   | { kind: 'lookup'; host: string; url: string; origins: string[] }
+
+export const siteLabels = { ...watchSiteLabels, ...OWN_SITE_LABELS }
+
+export const targetKey = ({ site, handle }: FeedTarget) => (isOwnSite(site) ? `${site}:${handle.toLowerCase()}` : watchKey({ site, handle }))
+export const targetLabel = ({ site, handle }: FeedTarget) => (isOwnSite(site) ? ownLabel({ site, handle }) : watchSourceLabel({ site, handle }))
+export const targetPage = ({ site, handle }: FeedTarget) => (isOwnSite(site) ? ownPage({ site, handle }) : watchProfileUrl({ site, handle }))
 
 const BLUESKY_API = 'https://public.api.bsky.app/*'
 
@@ -77,6 +84,7 @@ export const originOf = (url: string) => `${new URL(url).origin}/*`
 
 /** The addresses Chrome has to let Synora read for a source, as few as there can be. */
 export function sourceOrigins({ site, handle }: FeedTarget): string[] {
+  if (isOwnSite(site)) return ownOrigins({ site, handle })
   if (site === 'bluesky') return [BLUESKY_API]
   if (site === 'mastodon') return [`https://${splitMastodonHandle(handle).host}/*`]
   return [originOf(blogRssUrl(site, handle).replace(/^http:/i, 'https:'))]
@@ -110,6 +118,24 @@ const tabTitle = (url: URL, siteName: string) => {
   }
 }
 
+const followable = (target: FeedTarget, pasted: string): Extract<LinkKind, { kind: 'feed' }> => ({
+  kind: 'feed',
+  target,
+  label: targetLabel(target),
+  siteName: siteLabels[target.site],
+  url: targetPage(target),
+  pasted,
+  origins: withTwins(sourceOrigins(target)),
+})
+
+/** Words to follow, as something to follow like any link. */
+export function followWords(input: string): Extract<LinkKind, { kind: 'feed' }> | undefined {
+  const handle = tidyWords(input)
+  if (!handle) return undefined
+  const target: FeedTarget = { site: 'words', handle }
+  return followable(target, targetPage(target))
+}
+
 export function classifyLink(input: string): LinkKind | undefined {
   const url = parseLink(input)
   if (!url) return undefined
@@ -118,19 +144,12 @@ export function classifyLink(input: string): LinkKind | undefined {
   const tabOnly = TAB_ONLY.find(([pattern]) => pattern.test(host))
   const account = tabOnly && accountOf(url)
   if (tabOnly) return { kind: 'tab', siteName: tabOnly[1], title: tabTitle(parsed, tabOnly[1]), url, ...(account ? { account } : {}) }
+  const own = ownTarget(url)
+  if (own) return followable(own, url)
+  // A private channel, a bot or an invitation.
+  if (isTelegramHost(host)) return { kind: 'tab', siteName: 'Telegram', title: 'Telegram', url }
   const target = getWatchTarget(url)
-  if (target && isFeedSite(target.site)) {
-    const feed = { site: target.site, handle: target.handle }
-    return {
-      kind: 'feed',
-      target: feed,
-      label: watchSourceLabel(feed),
-      siteName: watchSiteLabels[feed.site],
-      url: watchProfileUrl(feed),
-      pasted: url,
-      origins: withTwins(sourceOrigins(feed)),
-    }
-  }
+  if (target && isFeedSite(target.site)) return followable({ site: target.site, handle: target.handle }, url)
   const page = accountOf(url)
   if (page) return { kind: 'tab', siteName: 'its website', title: accountName(page), url, account: page }
   return { kind: 'lookup', host, url, origins: withTwins([originOf(url)]) }
@@ -139,17 +158,17 @@ export function classifyLink(input: string): LinkKind | undefined {
 export const makeSource = (target: FeedTarget, extra: Partial<Source> = {}): Source => ({
   ...target,
   ...extra,
-  key: watchKey(target),
+  key: targetKey(target),
   addedAt: extra.addedAt ?? Date.now(),
 })
 
-export const sourceName = (source: Source, status?: { name?: string }) => source.name || status?.name || watchSourceLabel(source)
+export const sourceName = (source: Source, status?: { name?: string }) => source.name || status?.name || targetLabel(source)
 
 export const sourcePage = (source: Source, status?: { url?: string }) => {
   if (source.url) return source.url
   if (status?.url) return status.url
   // A feed's own address shows markup, so its site is opened instead.
-  return source.site === 'rss' ? `${new URL(blogRssUrl('rss', source.handle)).origin}/` : watchProfileUrl(source)
+  return source.site === 'rss' ? `${new URL(blogRssUrl('rss', source.handle)).origin}/` : targetPage(source)
 }
 
 export const hostLabel = (url: string) => {

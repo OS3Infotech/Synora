@@ -5,7 +5,7 @@ import { sourceName } from '../shared/links'
 import { updateState } from '../shared/store'
 import type { Source, State, StoredPost } from '../shared/types'
 import { Icon } from './parts'
-import { splitText } from './post'
+import { PostLink, splitText } from './post'
 
 interface Props {
   posts: StoredPost[]
@@ -13,23 +13,6 @@ interface Props {
   state: State
   onOpen: (post: StoredPost) => void
 }
-
-/** A link that opens as posts do, and as any link does with a key held. */
-const PostLink = ({ post, onOpen, children, ...props }: { post: StoredPost; onOpen: (post: StoredPost) => void; children: string; class?: string }) => (
-  <a
-    {...props}
-    href={post.url}
-    target="_blank"
-    rel="noreferrer"
-    onClick={(event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return
-      event.preventDefault()
-      onOpen(post)
-    }}
-  >
-    {children}
-  </a>
-)
 
 /** The top posts since yesterday, above the feed. The feed below still has them all. */
 export function Digest({ posts, byKey, state, onOpen }: Props) {

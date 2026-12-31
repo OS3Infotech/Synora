@@ -20,7 +20,8 @@ export interface DigestItem {
   others: StoredPost[]
 }
 
-const ARTICLE_SITES = new Set(['rss', 'medium', 'substack', 'wordpress'])
+const ARTICLE_SITES = new Set<string>(['rss', 'medium', 'substack', 'wordpress', 'news', 'hackernews', 'github'])
+/** Whether its text is a headline and how it starts, and not all there is of it. */
 export const isArticle = (post: StoredPost) => ARTICLE_SITES.has(post.site)
 
 /** The start of yesterday, by the clock of this computer. */

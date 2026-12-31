@@ -9,8 +9,8 @@ import { decodeEntities } from '@/lib/watch/html'
 import { getWatchTarget, watchKey, watchProfileUrl, watchSourceLabel } from '@/lib/watch/target'
 import { watchSiteLabels, type WatchSite } from '@/lib/watch/types'
 import { ACCOUNT_SITES, accountKey, accountOf, accountPage, addAccounts } from './accounts'
-import { classifyLink, makeSource, safeUrl } from './links'
-import { DEFAULT_SETTINGS, genId, isFeedSite, type Account, type AccountSite, type SiteLink, type Source, type State, type Workspace, type WorkspaceLayout } from './types'
+import { classifyLink, followWords, makeSource, safeUrl, targetKey, targetPage, type FeedTarget } from './links'
+import { DEFAULT_SETTINGS, genId, isFeedSite, isOwnSite, type Account, type AccountSite, type SiteLink, type Source, type State, type Workspace, type WorkspaceLayout } from './types'
 
 export const BACKUP_KIND = 'synora-extension'
 const DESKTOP_KIND = 'nora-settings'
@@ -33,6 +33,15 @@ const empty = (): Imported => ({ sources: [], accounts: [], sites: [], workspace
 
 /** A source as a file has it. One of a site the feed does not read becomes a site to open. */
 function addWatched(into: Imported, item: unknown) {
+  if (isObject(item) && typeof item.site === 'string' && isOwnSite(item.site) && text(item.handle)) {
+    const target: FeedTarget = { site: item.site, handle: text(item.handle)! }
+    const link = target.site === 'words' ? followWords(target.handle) : classifyLink(targetPage(target))
+    // As below: what does not read back as itself was made up.
+    if (link?.kind === 'feed' && targetKey(link.target) === targetKey(target)) {
+      into.sources.push(makeSource(link.target, { name: text(item.name), topic: text(item.topic, 60), checkIntervalMinutes: minutes(item.checkIntervalMinutes) }))
+    } else into.skipped++
+    return
+  }
   if (!isObject(item) || typeof item.site !== 'string' || !Object.hasOwn(watchSiteLabels, item.site) || !text(item.handle, 2000)) {
     into.skipped++
     return
