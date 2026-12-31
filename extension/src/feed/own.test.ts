@@ -140,7 +140,7 @@ describe('GitHub', () => {
     const early = [entry('rust-v0.181.0-alpha.34', '0.181.0-alpha.34', 'x'), entry('v0.41.0-rc1', 'v0.41.0-rc1', 'x'), entry('v0.76.0-nightly.2026', 'Nightly', 'x')]
     expect(parseReleases(feed(...early, entry('v5.27.1', 'Patch release v5.27.1', 'Patch release v5.27.1 This fixes a few things')), 'a/crane').map(({ text }) => text)).toEqual(['crane Patch release v5.27.1\n\nThis fixes a few things'])
     expect(parseReleases(feed(...early), 'a/crane').map(({ text }) => text)).toEqual(['crane 0.181.0-alpha.34\n\nx'])
-    expect(parseReleases(feed(entry('v1.0-preview-of-all', 'v1', 'x'), entry('predator-1', 'Predator', 'x')), 'a/crane')).toHaveLength(1)
+    expect(parseReleases(feed(entry('v1.0-preview-of-all', 'v1', 'x'), entry('dev-tools-1.2', 'Dev tools', 'x')), 'a/crane')).toHaveLength(1)
   })
 
   test('trending repositories come with their stars, in order', async () => {
