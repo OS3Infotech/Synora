@@ -49,16 +49,6 @@ jobs:
       - name: run it in Chrome
         run: xvfb-run -a -s '-screen 0 1440x960x24' bash -c 'openbox & sleep 1; bun tests/chrome/run.ts'
 
-      - name: look at the real embeds
-        if: inputs.live
-        continue-on-error: true
-        run: |
-          bun tests/chrome/feeds.ts
-          xvfb-run -a bun tests/chrome/sources.ts
-          xvfb-run -a bun tests/chrome/live.ts
-        env:
-          EXTRA_FEEDS: ${{ inputs.feeds }}
-
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -74,3 +64,38 @@ jobs:
           name: store-pictures
           path: extension/chrome-test/store
           retention-days: 30
+
+  # What the real sites answer. They can turn GitHub's machines away, so it tells and never fails.
+  live:
+    if: inputs.live
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extension
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: install and build
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          sudo apt-get update -qq
+          sudo apt-get install -yqq xvfb
+
+      - name: follow the real sources
+        continue-on-error: true
+        run: xvfb-run -a bun tests/chrome/sources.ts
+
+      - name: ask the feeds of the topics
+        continue-on-error: true
+        run: bun tests/chrome/feeds.ts
+        env:
+          EXTRA_FEEDS: ${{ inputs.feeds }}
+
+      - name: look at the real embeds
+        continue-on-error: true
+        run: xvfb-run -a bun tests/chrome/live.ts

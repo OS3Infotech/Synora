@@ -1,6 +1,6 @@
 /** Everything there is to add in one click: topics for the feed, and people and companies for the overview. */
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
+import { useRef } from 'preact/hooks'
 import { accountKey, peopleOf } from '../shared/accounts'
 import { addPack, AI_ACCOUNTS, AI_PACKS, packAccounts } from '../shared/ai-list'
 import { classifyLink, makeSource, sourceOrigins, withTwins } from '../shared/links'
@@ -156,18 +156,18 @@ const Part = ({ id, title, about, children }: { id: string; title: string; about
 
 /** A box for words to follow, with what is sent where said next to it. */
 function WordsForm({ here, show }: { here: Here; show: Show }) {
-  const [input, setInput] = useState('')
+  const box = useRef<HTMLInputElement>(null)
   return (
     <form
       class="words"
       onSubmit={(event) => {
         event.preventDefault()
-        void followTheWords(input, here, show)
-        setInput('')
+        void followTheWords(box.current!.value, here, show)
+        box.current!.value = ''
       }}
     >
       <div class="row">
-        <input type="text" aria-label="A word or phrase to follow" placeholder="A name, a product or a phrase, like Anthropic" maxLength={100} value={input} onInput={(event) => setInput(event.currentTarget.value)} />
+        <input ref={box} type="text" aria-label="A word or phrase to follow" placeholder="A name, a product or a phrase, like Anthropic" maxLength={100} />
         <button type="submit" class="button primary">
           Follow
         </button>
