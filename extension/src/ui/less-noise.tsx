@@ -48,7 +48,7 @@ export function SourceMinScore({ source, name, posts }: { source: Source; name: 
       {Boolean(source.minScore) && (
         <p class="quiet">
           {waiting
-            ? `${plural(waiting, 'post')} with fewer than ${inFull(source.minScore!)} ${counts(source)} ${waiting === 1 ? 'is' : 'are'} left out. Each shows as new if it gets there while Synora still finds it.`
+            ? `${plural(waiting, 'post')} with fewer than ${inFull(source.minScore!)} ${counts(source)} ${waiting === 1 ? 'is' : 'are'} left out. One that gets there later shows as new, if its site still lists it then.`
             : `Posts with fewer than ${inFull(source.minScore!)} ${counts(source)} are left out. There are none now.`}
           {source.site === 'words' && ' News has no likes, so all of it shows.'}
         </p>
