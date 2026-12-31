@@ -351,7 +351,7 @@ describe('followed words and the other sources', () => {
     const name = await until(() => root.querySelector<HTMLInputElement>('.source-details input'))
     name.value = 'The harbour'
     name.dispatchEvent(new Event('change', { bubbles: true }))
-    await until(async () => (await followed('words:harbour'))?.name === 'The harbour')
+    await until(() => root.querySelector('#feed-title')?.textContent === 'The harbour', 'its new name')
     await press('Stop following')
     await says('You no longer follow The harbour.')
     expect(fake.held.origins.has('https://news.google.com/*')).toBe(false)
