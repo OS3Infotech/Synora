@@ -82,7 +82,7 @@ for (const [key, minScore] of Object.entries(HELD)) {
     button?.click()
     await new Promise((resolve) => setTimeout(resolve, 800))
     return `${document.querySelector('#feed-title')?.textContent}: ${document.querySelectorAll('.post').length} on the page; ${[...document.querySelectorAll('.source-details p')].map((el) => el.textContent).join(' ')}`
-  }, { hackernews: 'Hacker News', github: 'GitHub trending', telegram: 'Дуров', words: 'Claude Code', bluesky: 'Bluesky', mastodon: 'Mastodon' }[at.site as string]!)
+  }, { hackernews: 'Hacker News', github: 'GitHub trending', telegram: 'urov', words: 'Claude Code', bluesky: 'Bluesky', mastodon: 'Mastodon' }[at.site as string]!)
   console.log(`AT LEAST ${minScore} ${key} | ${told}`)
 }
 // As if an hour had gone by.

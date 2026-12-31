@@ -392,7 +392,15 @@ if (run) {
     await click(home, 'Discover')
     await click(home, 'Hacker NewsThe front page')
     await says(home, 'Following Hacker News.')
-    await home.evaluate(() => [...document.querySelectorAll<HTMLElement>('.source-list button')].find((el) => el.textContent!.includes('Hacker News'))!.click())
+    await until(
+      () =>
+        home.evaluate(() => {
+          const button = [...document.querySelectorAll<HTMLElement>('.source-list button')].find((el) => el.textContent!.includes('Hacker News'))
+          button?.click()
+          return Boolean(button)
+        }),
+      'Hacker News among the sources',
+    )
     await until(async () => (await titles()).length === 2, 'both stories')
     await home.click('.min-score input')
     await home.keyboard.type('100')
