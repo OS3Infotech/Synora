@@ -2,7 +2,8 @@
  * The daily digest: the ten posts since yesterday most worth a look, picked on this computer.
  *
  * Feeds don't say how popular a post is, so the pick goes by what Synora does know: how many of the
- * sources someone follows have the same story, and how often each source posts.
+ * sources someone follows have the same story, and how often each source posts. How many a topic gets can
+ * be chosen, so that a busy one does not crowd out the others.
  */
 import { removeTrackingParams } from '@/lib/url'
 import { hostLabel, safeUrl } from './links'
@@ -11,6 +12,8 @@ import type { StoredPost } from './types'
 export const DIGEST_SIZE = 10
 /** Fewer than this are quicker read in the feed itself. */
 const FEWEST = 3
+/** The most that can be chosen for one topic. */
+export const MOST_PER_TOPIC = 10
 /** Comparing every pair of posts takes longer than it is worth past this many. */
 const MOST_COMPARED = 400
 
@@ -74,6 +77,14 @@ function sameTitle(a: Set<string>, b: Set<string>): boolean {
   return shared >= 3 && shared / Math.max(a.size, b.size) >= 0.5
 }
 
+/** How many stories each topic gets, where that was chosen, and the topic of a source; '' is for sources without one. */
+export interface Limits {
+  most: Record<string, number>
+  topicOf: (source: string) => string | undefined
+}
+
+export const isLimited = (most: Record<string, number>) => Object.keys(most).length > 0
+
 interface Story {
   posts: StoredPost[]
   links: Set<string>
@@ -91,15 +102,25 @@ const newestFirst = (a: StoredPost, b: StoredPost) => b.createdAtMs - a.createdA
  *    not fill the list.
  * 3. Within a round, sources that post seldom go before those that post all day.
  *
+ * A topic with a number of its own gets that many of its best, or all it has when they are fewer. The other
+ * topics share the rest of the ten places, so there are more than ten when the numbers add up to more. A
+ * story counts for the topic of the source it is shown from. The order stays as above.
+ *
  * Reposts and posts with no words are left to the feed. Whether a post was read changes nothing, so
  * the list stays the same while it is being read.
  */
-export function pickDigest(posts: StoredPost[], now: number): DigestItem[] {
+export function pickDigest(posts: StoredPost[], now: number, limits?: Limits): DigestItem[] {
   const since = digestStart(now)
+  const mostFor = (post: StoredPost) => {
+    const topic = limits?.topicOf(post.source) ?? ''
+    return limits && Object.hasOwn(limits.most, topic) ? { topic, most: limits.most[topic] } : undefined
+  }
   const recent = posts
     .filter((post) => post.createdAtMs >= since && post.createdAtMs <= now + 60 * 60 * 1000)
     // The time of a post without a date is when Synora first saw it. It is only news if it came later.
     .filter((post) => post.text && !post.repostOf && (!post.undated || post.firstSeenAt > 0))
+    // Before stories are put together, so that one that another topic has too is shown from there.
+    .filter((post) => mostFor(post)?.most !== 0)
     .sort(newestFirst)
     .slice(0, MOST_COMPARED)
 
@@ -133,7 +154,7 @@ export function pickDigest(posts: StoredPost[], now: number): DigestItem[] {
   })
 
   const turns = new Map<string, number>()
-  return items
+  const ranked = items
     .sort((a, b) => newestFirst(a.post, b.post))
     .map((item) => {
       // A story that several sources have does not use up a turn of the one it is shown from.
@@ -148,9 +169,22 @@ export function pickDigest(posts: StoredPost[], now: number): DigestItem[] {
         perSource.get(a.post.source)! - perSource.get(b.post.source)! ||
         newestFirst(a.post, b.post),
     )
-    .slice(0, DIGEST_SIZE)
     .map(({ post, others }) => ({ post, others }))
+
+  const taken = new Map<string, number>()
+  const chosen = new Set(
+    ranked.filter(({ post }) => {
+      const limit = mostFor(post)
+      if (!limit) return false
+      const count = taken.get(limit.topic) ?? 0
+      taken.set(limit.topic, count + 1)
+      return count < limit.most
+    }),
+  )
+  const rest = ranked.filter(({ post }) => !mostFor(post)).slice(0, Math.max(0, DIGEST_SIZE - chosen.size))
+  for (const item of rest) chosen.add(item)
+  return ranked.filter((item) => chosen.has(item))
 }
 
-/** Whether there is enough for a digest. */
-export const worthShowing = (items: DigestItem[]) => items.length >= FEWEST
+/** Whether there is enough for a digest. Someone who chose the numbers gets what they asked for, however little. */
+export const worthShowing = (items: DigestItem[], limited = false) => items.length >= (limited ? 1 : FEWEST)

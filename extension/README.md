@@ -50,7 +50,8 @@ try that by hand before a release.
 | What a pasted link is | `src/shared/links.ts` |
 | Reading feeds, with the parsers of `lib/watch/sites` | `src/feed/fetch.ts` |
 | Followed words, Hacker News, GitHub and Telegram | `src/shared/own-sites.ts`, `src/feed/own.ts` |
-| What the daily digest picks | `src/shared/digest.ts` |
+| What the daily digest picks, and how many from each topic | `src/shared/digest.ts` |
+| Which posts are popular enough to show | `src/shared/popularity.ts` |
 | Checks, badge, notifications | `src/feed/check.ts` |
 | Opening sites, posts and workspaces | `src/workspace/open.ts` |
 | Settings, sources and sites (`chrome.storage`) | `src/shared/store.ts` |
@@ -78,6 +79,10 @@ Rules it keeps:
 - Followed words are sent to Google News and Bluesky at each check, and Synora says so where they are added.
   Google makes its news feeds for personal feed readers, not for commercial use. Bluesky posts that are
   marked as adult, or whose author asks not to be shown outside Bluesky, are left out.
+- A source can show only the posts with enough points, likes, stars or views. The others are kept unseen, and
+  one that gets there shows as new. That is seen only while its site still lists it: Synora asks for the 30
+  stories on a page of Hacker News, and does not follow each one after it leaves. A post whose site tells no
+  number always shows.
 - Installing asks for nothing beyond alarms, storage and the side panel. Each source asks for its own
   site when it is added, and gives the access back when the last source on it goes.
 - All code ships in the package.

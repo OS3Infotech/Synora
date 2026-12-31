@@ -90,7 +90,7 @@ test('Synora reads back its own backup, and adds nothing twice', () => {
 test('followed words, Hacker News, GitHub and Telegram come back from a backup, and made-up ones do not', () => {
   const sources = [
     { site: 'words', handle: 'Claude Code', name: 'Claude', topic: 'AI' },
-    { site: 'hackernews', handle: 'top' },
+    { site: 'hackernews', handle: 'top', minScore: 100 },
     { site: 'github', handle: 'trending/python?since=weekly' },
     { site: 'github', handle: 'ollama/ollama' },
     { site: 'telegram', handle: 'telegram' },
@@ -99,5 +99,7 @@ test('followed words, Hacker News, GitHub and Telegram come back from a backup, 
   const back = read(sources)
   expect(back.sources.map(({ key }) => key)).toEqual(['words:claude code', 'hackernews:top', 'github:trending/python?since=weekly', 'github:ollama/ollama', 'telegram:telegram'])
   expect(back.sources[0]).toMatchObject({ name: 'Claude', topic: 'AI', handle: 'Claude Code' })
+  expect(back.sources[1].minScore).toBe(100)
+  expect(read([{ site: 'bluesky', handle: 'bsky.app', minScore: 'lots' }]).sources[0].minScore).toBeUndefined()
   expect(read([...sources, { site: 'github', handle: '../login' }, { site: 'telegram', handle: 'a b' }, { site: 'hackernews', handle: 'nothing' }, { site: 'words', handle: '?!' }]).skipped).toBe(4)
 })

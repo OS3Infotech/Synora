@@ -13,7 +13,7 @@ import { cp, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launch, type Browser, type Page, type Target, type WebWorker } from 'puppeteer-core'
 import { look } from './look'
-import { NEIGHBOURS, OWN_HOSTS, publish, PORT, serve } from './sites'
+import { NEIGHBOURS, OWN_HOSTS, publish, PORT, rise, serve } from './sites'
 
 const root = join(import.meta.dir, '..', '..')
 const work = join(root, 'chrome-test')
@@ -384,6 +384,60 @@ if (run) {
     await click(home, 'Feed')
     await until(async () => !(await text(home)).includes('tram-bell'), 'their posts to go')
     return mine.join(', ')
+  })
+
+  await check('a number of points leaves posts out until they get there, and a topic keeps to its number of stories', async () => {
+    const titles = () => home.$$eval('.post strong', (all) => all.map((el) => el.textContent))
+    const rows = () => home.$$eval('.digest li', (all) => all.length)
+    await click(home, 'Discover')
+    await click(home, 'Hacker NewsThe front page')
+    await says(home, 'Following Hacker News.')
+    await home.evaluate(() => [...document.querySelectorAll<HTMLElement>('.source-list button')].find((el) => el.textContent!.includes('Hacker News'))!.click())
+    await until(async () => (await titles()).length === 2, 'both stories')
+    await home.click('.min-score input')
+    await home.keyboard.type('100')
+    await home.keyboard.press('Enter')
+    await until(async () => (await titles()).length === 1, 'the story with 41 points to go')
+    await says(home, '1 post with fewer than 100 points is left out.')
+    await shot(home, '36-at-least-100-points')
+    await colours(home, 'dark')
+    await shot(home, '37-at-least-100-points-dark')
+    await colours(home, 'light')
+
+    rise()
+    await worker.evaluate(async () => {
+      const { status } = (await chrome.storage.local.get('status')) as any
+      status['hackernews:top'].lastCheckedAt = 1
+      await chrome.storage.local.set({ status })
+      await chrome.alarms.create('check-feeds', { when: Date.now() + 500 })
+    })
+    await until(async () => (await titles()).length === 2, 'the story that got to 140 points', 60_000)
+    const badge = await until(() => worker.evaluate(() => chrome.action.getBadgeText({})), 'the number on the icon')
+    expect(badge === '1', `The badge says ${badge}.`)
+    expect(await home.$('.post[data-unread]'), 'It does not show as new.')
+
+    await click(home, 'Feed')
+    const before = await until(rows, 'the digest')
+    await click(home, 'Settings')
+    await home.waitForSelector('.topic-limits select')
+    await home.evaluate(() => document.querySelector('.topic-limits')!.closest('section')!.previousElementSibling!.scrollIntoView())
+    await shot(home, '38-settings-less-noise')
+    await colours(home, 'dark')
+    await shot(home, '39-settings-less-noise-dark')
+    await colours(home, 'light')
+    const select = (await home.evaluateHandle(() => [...document.querySelectorAll('.topic-limits label')].find((el) => el.textContent!.startsWith('Developers'))!.querySelector('select'))).asElement() as any
+    await select.select('0')
+    await click(home, 'Close')
+    await until(async () => (await rows()) === before - 2, `the stories of that topic to go; there are ${await rows()} of ${before}`)
+    const after = await rows()
+    await worker.evaluate(async () => {
+      const { settings } = (await chrome.storage.local.get('settings')) as any
+      await chrome.storage.local.set({ settings: { ...settings, digestLimits: {} } })
+    })
+    await until(async () => (await rows()) === before, 'them to come back')
+    await home.evaluate(() => (globalThis as any).chrome.runtime.sendMessage({ name: 'unfollow', args: { key: 'hackernews:top' } }))
+    await until(async () => (await rows()) === before - 2, 'Hacker News to go')
+    return `the badge said ${badge}; the digest went from ${before} to ${after}`
   })
 
   await check('the keyboard goes through the feed', async () => {

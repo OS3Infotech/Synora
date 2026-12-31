@@ -10,6 +10,7 @@ import { getWatchTarget, watchKey, watchProfileUrl, watchSourceLabel } from '@/l
 import { watchSiteLabels, type WatchSite } from '@/lib/watch/types'
 import { ACCOUNT_SITES, accountKey, accountOf, accountPage, addAccounts } from './accounts'
 import { classifyLink, followWords, makeSource, safeUrl, targetKey, targetPage, type FeedTarget } from './links'
+import { tidyMinScore } from './popularity'
 import { DEFAULT_SETTINGS, genId, isFeedSite, isOwnSite, type Account, type AccountSite, type SiteLink, type Source, type State, type Workspace, type WorkspaceLayout } from './types'
 
 export const BACKUP_KIND = 'synora-extension'
@@ -38,7 +39,7 @@ function addWatched(into: Imported, item: unknown) {
     const link = target.site === 'words' ? followWords(target.handle) : classifyLink(targetPage(target))
     // As below: what does not read back as itself was made up.
     if (link?.kind === 'feed' && targetKey(link.target) === targetKey(target)) {
-      into.sources.push(makeSource(link.target, { name: text(item.name), topic: text(item.topic, 60), checkIntervalMinutes: minutes(item.checkIntervalMinutes) }))
+      into.sources.push(makeSource(link.target, { name: text(item.name), topic: text(item.topic, 60), checkIntervalMinutes: minutes(item.checkIntervalMinutes), minScore: tidyMinScore(item.minScore) }))
     } else into.skipped++
     return
   }
@@ -72,6 +73,7 @@ function addWatched(into: Imported, item: unknown) {
         url: safeUrl(text(item.url, 2000)),
         topic: text(item.topic ?? item.timeline, 60),
         checkIntervalMinutes: minutes(item.checkIntervalMinutes),
+        minScore: tidyMinScore(item.minScore),
       },
     ),
   )

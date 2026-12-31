@@ -19,7 +19,7 @@ export function useData(): Data | undefined {
   const load = useCallback(async () => {
     const turn = ++reading.current
     const state = await readState()
-    const [posts, saved, openTabs] = await Promise.all([listPosts(state.sources.map(({ key }) => key)), listSaved(), readOpenTabs()])
+    const [posts, saved, openTabs] = await Promise.all([listPosts(state.sources), listSaved(), readOpenTabs()])
     // A later read is on its way with something newer.
     if (turn === reading.current) setData({ state, posts, saved, openTabs })
   }, [])

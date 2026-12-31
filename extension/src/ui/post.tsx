@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { formatPostAge } from '@/lib/watch/posts'
 import { isArticle } from '../shared/digest'
 import { siteLabels, sourceName, sourcePage } from '../shared/links'
+import { counts, scoreOf } from '../shared/popularity'
 import { isUnread } from '../shared/posts-db'
 import type { Source, SourceStatus, StoredPost } from '../shared/types'
 import { IconButton, plural, SiteMark } from './parts'
@@ -50,6 +51,9 @@ export function Post({ post, source, status, icons, saved, onOpen, onSave, onSou
   const images = post.media?.length ? post.media.map((item) => item.thumb || (item.type === 'image' ? item.url : undefined)) : [post.image]
   const image = images.find(Boolean)?.replace(/^http:/, 'https:')
   const extra = (post.media?.length ?? 0) - 1
+  // An account's likes are told once someone asks for a number of them.
+  const score = source?.minScore && post.site !== 'news' ? scoreOf(post) : undefined
+  const facts = post.facts ?? (score === undefined ? undefined : `${score.toLocaleString('en-US')} ${score === 1 ? counts(source!)?.replace(/s$/, '') : counts(source!)}`)
   return (
     <article class="post" data-unread={unread || undefined} data-key={post.key}>
       <header>
@@ -90,9 +94,9 @@ export function Post({ post, source, status, icons, saved, onOpen, onSave, onSou
           </span>
         )}
       </PostLink>
-      {(post.facts || post.discussion) && (
+      {(facts || post.discussion) && (
         <p class="post-facts quiet">
-          {post.facts}
+          {facts}
           {post.discussion && (
             <PostLink class="link-button" post={{ ...post, url: post.discussion.url }} onOpen={onOpen}>
               {post.discussion.count ? plural(post.discussion.count, 'comment') : 'Discussion'}

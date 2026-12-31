@@ -2,7 +2,8 @@
 import { dueWatchProfiles } from '@/lib/watch/schedule'
 import { sourceName, sourceOrigins } from '../shared/links'
 import { hasPermission } from '../shared/permissions'
-import { deletePosts, isUnread, listPosts, mergePosts } from '../shared/posts-db'
+import { counts } from '../shared/popularity'
+import { deletePosts, isUnread, lacksScores, listPosts, mergePosts } from '../shared/posts-db'
 import { postsChanged, readState, updateState } from '../shared/store'
 import type { FeedResult, Source, SourceStatus, StoredPost } from '../shared/types'
 import { FeedError, fetchSource } from './fetch'
@@ -21,14 +22,17 @@ const setStatus = (key: string, patch: SourceStatus) =>
 
 /** Keeps what was read of a source; the posts it had when it was first read are not news. */
 export async function keepPosts(source: Source, result: FeedResult): Promise<StoredPost[]> {
-  if (!(await isFollowed(source.key))) return []
+  const { sources, status } = await readState()
+  // As it is now: its least score can have been changed while it was read.
+  const current = sources.find(({ key }) => key === source.key)
+  if (!current) return []
   const now = Date.now()
-  const { status } = await readState()
   const fresh = await mergePosts(source.key, result.posts, {
     now,
     initial: !status[source.key]?.lastSuccessAt,
     max: POSTS_PER_SOURCE,
     ranked: result.ranked,
+    minScore: current.minScore,
   })
   await setStatus(source.key, {
     ...(result.info.name ? { name: result.info.name } : {}),
@@ -69,7 +73,7 @@ async function checkOne(source: Source): Promise<StoredPost[]> {
 
 export async function updateBadge(): Promise<void> {
   const { sources } = await readState()
-  const unread = (await listPosts(sources.map((source) => source.key))).filter(isUnread).length
+  const unread = (await listPosts(sources)).filter(isUnread).length
   await chrome.action.setBadgeBackgroundColor({ color: '#0b6e61' })
   await chrome.action.setBadgeTextColor?.({ color: '#ffffff' })
   await chrome.action.setBadgeText({ text: unread > 99 ? '99+' : unread ? String(unread) : '' })
@@ -139,6 +143,13 @@ async function runCheck({ manual, keys }: CheckOptions) {
   await updateBadge()
   if (settings.notify && !manual) await notify(fresh, sources, (await readState()).status)
   return { fresh: fresh.length, checked }
+}
+
+/** Has a source show only what reached a score, or everything again. */
+export async function setMinScore(key: string, minScore: number | undefined): Promise<void> {
+  await updateState('sources', (sources) => sources.map((source) => (source.key === key ? { ...source, minScore: counts(source) ? minScore : undefined } : source)))
+  await updateBadge()
+  if (minScore && (await lacksScores(key))) await checkSources({ manual: true, keys: [key] })
 }
 
 const pickTimes = (status?: SourceStatus) => ({ lastCheckedAt: status?.lastCheckedAt, retryAfter: status?.retryAfter })

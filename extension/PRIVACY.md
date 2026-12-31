@@ -8,8 +8,8 @@ This policy covers the Synora extension for Chrome, made by OS3 Infotech. It doe
 
 ## What Synora keeps on your computer
 
-- The sources and the words you follow, the social accounts on your overview, which social sites' sign-in pages you opened from Synora, your sites, your workspaces, your topics and your settings.
-- Posts from your sources: their text, links, dates, picture addresses, points and top comments, up to 100 for each source, and which ones you have read.
+- The sources and the words you follow, the social accounts on your overview, which social sites' sign-in pages you opened from Synora, your sites, your workspaces, your topics, the numbers you choose for what to leave out, and your settings.
+- Posts from your sources: their text, links, dates, picture addresses, top comments, and how many points, likes, stars or views they have, up to 100 for each source, and which ones you have read.
 - The posts you save.
 - When each source was last checked, and whether that worked.
 - Until you close Chrome, which tabs Synora opened for which site.

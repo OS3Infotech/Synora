@@ -1,9 +1,10 @@
 /** The background worker: checks the feeds, keeps the badge, and opens sites for the pages. */
-import { checkSources, updateBadge } from './feed/check'
+import { checkSources, setMinScore, updateBadge } from './feed/check'
 import { dropReplaced, follow, unfollow } from './feed/follow'
 import { safeUrl } from './shared/links'
 import type { Message, Reply } from './shared/messages'
-import { markRead } from './shared/posts-db'
+import { tidyMinScore } from './shared/popularity'
+import { listPosts, markRead } from './shared/posts-db'
 import { postsChanged, readState } from './shared/store'
 import { closeWorkspace, openHome, openPost, openSite, openWorkspace } from './workspace/open'
 import { forgetTab } from './workspace/session'
@@ -33,8 +34,11 @@ async function handle(message: Message): Promise<unknown> {
       await dropReplaced()
       return result
     }
+    case 'minScore':
+      return setMinScore(message.args.key, tidyMinScore(message.args.minScore))
     case 'read':
-      await markRead(message.args.keys)
+      // Without keys, all that show. A post that waits for its score is still unread when it gets there.
+      await markRead(message.args.keys ?? (await listPosts((await readState()).sources)).map(({ key }) => key))
       await postsChanged()
       return updateBadge()
     case 'openSite':

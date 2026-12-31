@@ -65,6 +65,45 @@ describe('the daily digest', () => {
     ).toEqual(['Came later'])
   })
 
+  describe('with a number for a topic', () => {
+    const topics: Record<string, string | undefined> = { ai: 'AI', ai2: 'AI', india: 'India', business: 'Business' }
+    const pick = (posts: StoredPost[], most: Record<string, number>) => pickDigest(posts, now, { most, topicOf: (source) => topics[source] })
+    const many = (source: string, count: number) => Array.from({ length: count }, (_, index) => post(source, 1 + index / 10, `${source} ${index}`))
+    const tally = (items: { post: StoredPost }[]) => Object.fromEntries(Object.entries(Object.groupBy(items, (item) => topics[item.post.source] ?? '')).map(([topic, all]) => [topic, all!.length]))
+    const posts = [...many('ai', 20), ...many('ai2', 20), ...many('india', 5), ...many('business', 5), ...many('blog', 5)]
+
+    test('is as before without any', () => {
+      expect(pick(posts, {})).toEqual(pickDigest(posts, now))
+    })
+
+    test('keeps a busy topic to its number, and gives another the number it was promised', () => {
+      expect(tally(pick(posts, { AI: 2 }))).toEqual({ AI: 2, India: 3, Business: 3, '': 2 })
+      expect(tally(pick(posts, { AI: 2, India: 4 }))).toEqual({ AI: 2, India: 4, Business: 2, '': 2 })
+      // One that has fewer leaves its places to the others.
+      expect(tally(pick([...many('ai', 20), ...many('india', 2)], { India: 5 }))).toEqual({ India: 2, AI: 8 })
+    })
+
+    test('has more than ten when the numbers add up to more, and none of a topic with none', () => {
+      expect(tally(pick(posts, { AI: 6, India: 4, Business: 4 }))).toEqual({ AI: 6, India: 4, Business: 4 })
+      expect(tally(pick(posts, { AI: 0, '': 1 }))).toEqual({ India: 5, Business: 4, '': 1 })
+    })
+
+    test('keeps the order, and shows a story of a topic left out from the source that is not', () => {
+      const story = [post('india', 3, 'Rocket reaches orbit on second try'), post('ai', 1, 'Rocket reaches orbit on second try')]
+      expect(pick([...posts, ...story], { AI: 1 })[0].post.source).toBe('ai')
+      const [first] = pick([...posts, ...story], { AI: 0 })
+      expect(first.post.source).not.toBe('ai')
+      expect(pick(story, { AI: 0 }).map((item) => [item.post.source, item.others.length])).toEqual([['india', 0]])
+    })
+
+    test('is not fooled by a topic named like something every object has, and is shown however short', () => {
+      topics.odd = 'constructor'
+      expect(pick(many('odd', 4), { AI: 1 })).toHaveLength(4)
+      expect(worthShowing(pick(many('ai', 4), { AI: 1 }), true)).toBe(true)
+      expect(worthShowing([], true)).toBe(false)
+    })
+  })
+
   test('is the same whatever was read, and is not shown for a post or two', () => {
     const posts = [post('a', 1, 'One'), post('b', 2, 'Two'), post('c', 3, 'Three')]
     expect(texts(posts.map((item) => ({ ...item, read: true })))).toEqual(texts(posts))

@@ -227,7 +227,7 @@ describe('the feed', () => {
     const undated = (at: number) => ({ id: 'u', site: 'rss' as const, handle: 'u', url: 'https://u.example/1', text: 'No date', createdAtMs: at, undated: true })
     await mergePosts('u', [undated(1000)], { now: 1000, initial: true, max: 100 })
     await mergePosts('u', [undated(9000)], { now: 9000, initial: false, max: 100 })
-    expect((await listPosts(['u']))[0].createdAtMs).toBe(1000)
+    expect((await listPosts([{ key: 'u' }]))[0].createdAtMs).toBe(1000)
   })
 
   test('without Split View posts share one reading tab', async () => {
@@ -393,6 +393,101 @@ describe('followed words and the other sources', () => {
     ;[...post.querySelectorAll<HTMLElement>('a')].find((el) => el.textContent === '120 comments')!.click()
     const tab = await until(() => fake.main.tabs.find(({ url }) => url === 'https://news.ycombinator.com/item?id=1'))
     await fake.chrome.tabs.remove(tab.id)
+  })
+
+  test('a source shows only what reached the number, and one that gets there later is news', async () => {
+    const api = 'https://hacker-news.firebaseio.com/v0'
+    const story = (id: number, title: string, score: number) => {
+      web[`${api}/item/${id}.json`] = JSON.stringify({ id, type: 'story', by: 'x', title, url: `https://hn.example/${id}`, score, descendants: 0, time: Math.floor(Date.now() / 1000) - id * 60 })
+    }
+    const shows = () => [...root.querySelectorAll('.post strong')].map((el) => el.textContent)
+    const check = async () => {
+      await due('hackernews:top')
+      fake.events.alarm.fire({ name: 'check-feeds' })
+    }
+    const set = async (value: string) => {
+      const box = await until(() => root.querySelector<HTMLInputElement>('.min-score input'), 'the box for a number')
+      box.value = value
+      box.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    // The story of the test before is still there, with 312 points.
+    web[`${api}/topstories.json`] = '[1,2,3]'
+    story(1, 'A floating library', 312)
+    story(2, 'A slow start', 12)
+    story(3, 'Hardly anyone', 3)
+    await check()
+    await until(() => fake.badge.text === '2', 'both new ones on the badge')
+    await showHome()
+    await press(/^Hacker News\d?$/)
+    await until(() => shows().length === 3)
+
+    await set('100')
+    await until(() => shows().length === 1, 'the others to go')
+    expect(shows()).toEqual(['A floating library'])
+    await says('2 posts with fewer than 100 points are left out.')
+    await until(() => fake.badge.text === '', 'the badge to leave them out too')
+    // That everything was read does not go for what was not shown.
+    await press('Feed')
+    expect(root.querySelector('.feed')!.textContent).not.toContain('A slow start')
+    await ask('read', {})
+
+    story(2, 'A slow start', 140)
+    await check()
+    await until(() => fake.badge.text === '1', 'the one that got there')
+    await press(/^Hacker News\d?$/)
+    await until(() => shows().includes('A slow start'))
+    expect(root.querySelector('.post[data-unread]')!.textContent).toContain('A slow start')
+    // It stays when it falls back a little, and is not news again.
+    await ask('read', {})
+    story(2, 'A slow start', 97)
+    await check()
+    await until(() => root.textContent!.includes('97 points'), 'its new points')
+    expect(shows()).toContain('A slow start')
+    expect(fake.badge.text).toBe('')
+
+    await set('1000')
+    await says('None of its posts has 1,000 points yet.')
+    await set('')
+    await until(() => shows().length === 3, 'all of them again')
+    // Hardly anyone was never shown as read, so it still counts as new.
+    await until(() => fake.badge.text === '1')
+    await ask('read', {})
+  })
+
+  test('the number is set for every source that has one in the settings, which say where it works', async () => {
+    await showHome()
+    await press('Settings')
+    await says('Blogs, newsletters, news and GitHub releases do not tell how popular a post is')
+    const boxes = () => [...root.querySelectorAll<HTMLInputElement>('dialog input[type=number]')]
+    await until(() => boxes().length === 1)
+    expect(boxes()[0].getAttribute('aria-label')).toBe('Fewest points for a post of Hacker News')
+    boxes()[0].value = '50'
+    boxes()[0].dispatchEvent(new Event('change', { bubbles: true }))
+    await until(async () => (await followed('hackernews:top'))?.minScore === 50)
+    boxes()[0].value = ''
+    boxes()[0].dispatchEvent(new Event('change', { bubbles: true }))
+    await until(async () => (await followed('hackernews:top'))?.minScore === undefined)
+  })
+
+  test('the digest takes as many stories from a topic as was chosen', async () => {
+    await store.updateState('settings', (settings) => ({ ...settings, digest: true }))
+    await showHome()
+    const rows = () => root.querySelectorAll('.digest li').length
+    const all = await until(rows, 'the digest')
+    expect(all).toBeGreaterThan(2)
+    await press('Settings')
+    const choose = async (value: string) => {
+      const select = await until(() => [...root.querySelectorAll<HTMLElement>('.topic-limits label')].find((el) => el.textContent!.startsWith('Developers'))?.querySelector('select'), 'the topic of Hacker News')
+      select.value = value
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    await choose('1')
+    await until(() => rows() === all - 2, 'one story of Hacker News')
+    expect((await store.readState()).settings.digestLimits).toEqual({ Developers: 1 })
+    await choose('')
+    await until(() => rows() === all)
+    expect((await store.readState()).settings.digestLimits).toEqual({})
+    await store.updateState('settings', (settings) => ({ ...settings, digest: false }))
   })
 
   test('a project on GitHub and a Telegram channel are followed by their links', async () => {

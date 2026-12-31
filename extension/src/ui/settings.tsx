@@ -4,9 +4,10 @@ import { splitInterval, WATCH_INTERVAL_OPTIONS } from '@/lib/watch/schedule'
 import { makeBackup, mergeImport, readBackup } from '../shared/backup'
 import { ANY_SITE, askOrigins, askPermission } from '../shared/permissions'
 import { readState, updateState } from '../shared/store'
-import type { Accent, Look, OpenPosts, Settings as SettingsState } from '../shared/types'
+import type { Accent, Look, OpenPosts, Settings as SettingsState, State } from '../shared/types'
 import { DataNote, Dialog, plural } from './parts'
 import { usePermission } from './hooks'
+import { PopularitySettings, TopicLimits } from './less-noise'
 import { ACCENTS, LOOKS } from './look'
 
 const intervalLabel = (minutes: number) => {
@@ -30,7 +31,8 @@ const Toggle = ({ checked, onChange, title, children }: { checked: boolean; onCh
   </label>
 )
 
-export function Settings({ settings, onClose }: { settings: SettingsState; onClose: () => void }) {
+export function Settings({ state, onClose }: { state: State; onClose: () => void }) {
+  const { settings } = state
   const [message, setMessage] = useState<string>()
   const namesGroups = usePermission('tabGroups')
   const seesTabs = usePermission('tabs')
@@ -122,9 +124,6 @@ export function Settings({ settings, onClose }: { settings: SettingsState; onClo
             ))}
           </select>
         </label>
-        <Toggle checked={settings.digest} onChange={(digest) => void set({ digest })} title="Show the daily digest above the feed">
-          Up to 10 posts since yesterday. Stories that several of your sources have come first, then the newest from each source.
-        </Toggle>
         <label class="field">
           <span>Open posts</span>
           <select value={settings.openPosts} onChange={(event) => void set({ openPosts: event.currentTarget.value as OpenPosts })}>
@@ -139,6 +138,16 @@ export function Settings({ settings, onClose }: { settings: SettingsState; onClo
         <Toggle checked={settings.notify} onChange={(on) => void setWithPermission('notify', on, 'notifications')} title="Notify me of new posts">
           One notification for each check that finds something.
         </Toggle>
+      </section>
+
+      <PopularitySettings state={state} />
+
+      <section>
+        <h3>Daily digest</h3>
+        <Toggle checked={settings.digest} onChange={(digest) => void set({ digest })} title="Show the daily digest above the feed">
+          Up to 10 posts since yesterday. Stories that several of your sources have come first, then the newest from each source.
+        </Toggle>
+        {settings.digest && <TopicLimits state={state} />}
       </section>
 
       <section>

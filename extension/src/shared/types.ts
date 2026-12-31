@@ -26,6 +26,8 @@ export interface Source {
   topic?: string
   addedAt: number
   checkIntervalMinutes?: number
+  /** Only posts with this many points, likes, stars or views show. See popularity.ts. */
+  minScore?: number
 }
 
 export type SourceError = 'permission' | 'unreachable' | 'rate-limited' | 'not-found' | 'no-feed' | 'failed'
@@ -51,6 +53,8 @@ export interface StoredPost extends Omit<WatchPost, 'site'> {
   by?: string
   /** What its site tells of it: its points, its stars, how often it was seen. */
   facts?: string
+  /** The most points, likes, stars or views it was seen with. */
+  score?: number
   /** Where it is talked about, when that is another page than its own. */
   discussion?: { url: string; count: number }
   /** What is said there, best first. */
@@ -117,6 +121,8 @@ export interface Settings {
   digest: boolean
   /** The day whose digest was folded away; the next day's shows again. */
   digestFolded: string
+  /** How many stories a topic gets in the digest, where that was chosen; '' stands for sources without a topic. */
+  digestLimits: Record<string, number>
   /** Whether Synora has already asked once to name and fold tab groups. */
   askedTabGroups: boolean
   /** The sites whose sign-in page Synora has opened. It can't tell whether someone is signed in. */
@@ -133,6 +139,7 @@ export const DEFAULT_SETTINGS: Settings = {
   siteIcons: false,
   digest: true,
   digestFolded: '',
+  digestLimits: {},
   askedTabGroups: false,
   signedIn: [],
   look: 'system',

@@ -11,6 +11,7 @@ import { cleanExcerpt, parseBlogDate, parseBlogFeed, xmlField } from '@/lib/watc
 import { parseBlueskyFeed } from '@/lib/watch/sites/bluesky'
 import { hostLabel, safeUrl } from '../shared/links'
 import { askedWords, isTrending, ownLabel, ownPage, type OwnTarget } from '../shared/own-sites'
+import { amount } from '../shared/popularity'
 import type { FeedResult, FetchedPost } from '../shared/types'
 import { FEED_TYPES, FeedError, looksLikeFeed, plainArticles, read, readJson } from './read'
 
@@ -96,6 +97,7 @@ export function parseBlueskySearch(json: any): FetchedPost[] {
       ...item,
       by: displayName || `@${handle}`,
       facts: likes ? many(likes, 'like') : undefined,
+      score: likes,
     }))
   })
 }
@@ -161,6 +163,7 @@ export function storyPost(story: any, comments: any[]): FetchedPost | undefined 
     text: [plain(story.title), said].filter(Boolean).join('\n\n'),
     createdAtMs: count(story.time) * 1000 || Date.now(),
     facts: many(count(story.score), 'point'),
+    score: count(story.score),
     discussion: { url: discussion, count: count(story.descendants) },
     comments: comments.flatMap((comment) =>
       comment?.text && comment.by && !comment.dead && !comment.deleted ? [{ by: String(comment.by), text: cleanExcerpt(hackerText(String(comment.text)), 280) }] : [],
@@ -229,6 +232,7 @@ export function parseTrending(html: string): FetchedPost[] {
         // The page has no dates, so a repository has the time it was first seen there.
         createdAtMs: Date.now(),
         facts: [lately && `${lately[1]} stars ${lately[2]}`, /^\d/.test(stars) && `${stars} in all`].filter(Boolean).join(', ') || undefined,
+        score: amount(lately?.[1]),
       },
     ]
   })
@@ -282,6 +286,7 @@ export function parseTelegram(html: string, channel: string): FeedResult {
         link,
         createdAtMs: Date.parse(message.match(/<time\b[^>]*\bdatetime="([^"]+)"/)?.[1] ?? '') || Date.now(),
         facts: views ? `${views} views` : undefined,
+        score: amount(views),
       },
     ]
   })

@@ -83,6 +83,12 @@ async function readFeed(target: { site: SharedSite; handle: string }, startedAt:
   return clean(parseBlogFeed(plainArticles(answer.text), target.site, target.handle), answer.url, startedAt)
 }
 
+/** The parsers of the app leave out how many like a post, so it is added by the post's id. */
+const withLikes = (result: FeedResult, likes: [id: unknown, count: unknown][]): FeedResult => {
+  const byId = new Map(likes.filter((item): item is [string, number] => typeof item[1] === 'number'))
+  return { ...result, posts: result.posts.map((post) => ({ ...post, score: byId.get(post.id) })) }
+}
+
 async function readMastodon(handle: string, startedAt: number): Promise<FeedResult> {
   const { host } = splitMastodonHandle(handle)
   const lookUp = async (server: string) => {
@@ -107,7 +113,8 @@ async function readMastodon(handle: string, startedAt: number): Promise<FeedResu
   }
   const statuses = await readJson(mastodonStatusesUrl(server, account.id))
   if (!Array.isArray(statuses)) throw new FeedError('failed')
-  return clean(parseMastodonStatuses(account, statuses, handle, server), `https://${server}/`, startedAt)
+  const likes = statuses.map((status) => status?.reblog || status).map((status): [unknown, unknown] => [status?.uri || status?.id, status?.favourites_count])
+  return clean(withLikes(parseMastodonStatuses(account, statuses, handle, server), likes), `https://${server}/`, startedAt)
 }
 
 export async function fetchSource(target: FeedTarget): Promise<FeedResult> {
@@ -121,7 +128,8 @@ export async function fetchSource(target: FeedTarget): Promise<FeedResult> {
   if (site !== 'bluesky') return readFeed({ site, handle }, startedAt)
   const json = await readJson(blueskyFeedUrl(target.handle))
   if (!Array.isArray(json?.feed)) throw new FeedError('not-found')
-  return clean(parseBlueskyFeed(json, target.handle), 'https://bsky.app/', startedAt)
+  const likes = json.feed.map(({ post }: any): [unknown, unknown] => [String(post?.uri).replace(/^at:\/\/|app\.bsky\.feed\.post\//g, ''), post?.likeCount])
+  return clean(withLikes(parseBlueskyFeed(json, target.handle), likes), 'https://bsky.app/', startedAt)
 }
 
 /** The feed a page says it has, or the page itself when it is one. */

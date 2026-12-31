@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
 import { hostLabel, siteLabels, sourceName, sourceOrigins, sourcePage, withTwins } from '../shared/links'
 import { ask } from '../shared/messages'
 import { askOrigins, missingOrigins, releaseOrigins } from '../shared/permissions'
+import { counts } from '../shared/popularity'
 import { isUnread, setSaved } from '../shared/posts-db'
 import { postsChanged, updateState } from '../shared/store'
 import type { Source, State, StoredPost } from '../shared/types'
@@ -12,6 +13,7 @@ import { Digest } from './digest'
 import { Discover, TopicPacks } from './discover'
 import { matchesPost, wordsOf } from './find'
 import { useData, type Data } from './hooks'
+import { SourceMinScore } from './less-noise'
 import { wear } from './look'
 import { Overview } from './overview'
 import { DataNote, Icon, IconButton, Notice, plural, SiteMark, type IconName, type NoticeContent } from './parts'
@@ -334,7 +336,9 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
                     ? 'You’re all caught up.'
                     : current.kind === 'saved'
                       ? 'Nothing saved yet. Use the bookmark on a post, or press S.'
-                      : 'No posts yet. They show here after the first check.'}
+                      : source?.minScore && status[source.key]?.lastSuccessAt
+                        ? `None of its posts has ${source.minScore.toLocaleString('en-US')} ${counts(source)} yet.`
+                        : 'No posts yet. They show here after the first check.'}
               </p>
             )}
 
@@ -371,7 +375,7 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
           </section>
         )}
       </main>
-      {settingsOpen && <Settings settings={settings} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <Settings state={state} onClose={() => setSettingsOpen(false)} />}
     </div>
   )
 }
@@ -406,6 +410,7 @@ function SourceDetails({ source, data, here, show, onGone }: { source: Source; d
           ))}
         </datalist>
       </label>
+      <SourceMinScore source={source} name={name} posts={data.posts} />
       <button type="button" class="link-button" onClick={() => void openSite(sourcePage(source, status), name, here, show)}>
         <Icon name="external" /> Open its page
       </button>

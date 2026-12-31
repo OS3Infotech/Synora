@@ -78,7 +78,7 @@ a { color: inherit; }
 .icon-button:hover { background: var(--sunk); color: var(--ink); }
 .icon-button[aria-pressed='true'] { color: var(--accent); }
 .icon-button[aria-pressed='true'] .icon { fill: currentColor; }
-input[type='text'], select { min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); min-width: 0; }
+input[type='text'], input[type='number'], select { min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); min-width: 0; }
 input::placeholder { color: var(--quiet); opacity: 1; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border-radius: 14px; background: var(--sunk); }
@@ -233,6 +233,8 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .source-details { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .source-details label { display: flex; align-items: center; gap: 8px; }
 .source-details input { width: 130px; min-height: 30px; }
+.min-score, .amount { display: inline-flex; align-items: center; gap: 8px; }
+.source-details .amount input { width: 88px; }
 .problem { color: var(--amber); }
 .source-details > p { flex-basis: 100%; }
 .day { margin: 20px 0 4px; font-size: 13px; font-weight: 600; color: var(--quiet); }
@@ -288,6 +290,9 @@ dialog form, dialog section { display: flex; flex-direction: column; gap: 14px; 
 dialog section + section { border-top: 1px solid var(--line); padding-top: 16px; }
 dialog h3 { font-size: 15px; font-weight: 650; }
 .field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; font-weight: 550; }
+.field .amount { font-weight: 450; }
+.field .amount input { width: 110px; }
+.topic-limits .field { font-weight: 450; }
 form .field input { flex: 1 1 240px; }
 .toggle { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .toggle input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }

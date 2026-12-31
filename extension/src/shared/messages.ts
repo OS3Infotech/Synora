@@ -7,6 +7,7 @@ export interface Requests {
   follow: { args: { link: Extract<LinkKind, { kind: 'feed' | 'lookup' }>; name?: string; topic?: string }; answer: FollowResult }
   unfollow: { args: { key: string }; answer: void }
   check: { args: { keys?: string[] }; answer: { fresh: number; checked: number } }
+  minScore: { args: { key: string; minScore?: number }; answer: void }
   read: { args: { keys?: string[] }; answer: void }
   openSite: { args: { url: string } & OpenSiteOptions; answer: OpenedAs }
   openPost: { args: { url: string; windowId: number; homeTabId?: number }; answer: void }

@@ -1,7 +1,8 @@
 /** Posts, in IndexedDB. A post is kept once for each source that has it; saved posts are kept apart, for good. */
 import { mergeWatchPosts, postKey } from '@/lib/watch/posts'
 import type { WatchFetchResult, WatchPost } from '@/lib/watch/types'
-import type { FetchedPost, StoredPost } from './types'
+import { reaches, scoreOf } from './popularity'
+import type { FetchedPost, Source, StoredPost } from './types'
 
 const POSTS = 'posts'
 const SAVED = 'saved'
@@ -54,11 +55,17 @@ const ofSource = (tx: IDBTransaction, source: string): Promise<StoredPost[]> =>
 
 const keyOf = (post: { site: string; id: string }) => postKey(post as Pick<WatchPost, 'site' | 'id'>)
 
-/** Adds what a check found, and tells which posts are news. Read marks stay as they are. */
+/**
+ * Adds what a check found, and tells which posts are news. Read marks stay as they are.
+ *
+ * With a least score, a post is news when it gets there, which can be long after it was first found, and
+ * also when it was there before its source was followed. One that got there stays: its score is the most
+ * it was seen with, as stars of the day start again each day.
+ */
 export const mergePosts = (
   source: string,
   fetched: FetchedPost[],
-  options: { now: number; initial: boolean; max: number; /** See FeedResult. */ ranked?: boolean },
+  options: { now: number; initial: boolean; max: number; minScore?: number; /** See FeedResult. */ ranked?: boolean },
 ): Promise<StoredPost[]> =>
   run('readwrite', async (tx) => {
     const store = tx.objectStore(POSTS)
@@ -76,31 +83,43 @@ export const mergePosts = (
       posts = posts.map((post) => (firstTimes.has(post.key) ? post : { ...post, firstSeenAt: options.now }))
       fresh = posts.filter((post) => !firstTimes.has(post.key))
     }
+    const before = new Map(existing.map((post) => [post.key, post]))
+    posts = posts.map((post) => {
+      const old = before.get(post.key)
+      if (!old) return post
+      const score = Math.max(scoreOf(old) ?? -1, scoreOf(post) ?? -1)
+      const best = score < 0 ? post : { ...post, score }
+      return !reaches(old, options.minScore) && reaches(best, options.minScore) ? { ...best, firstSeenAt: options.now } : best
+    })
+    fresh = [
+      ...fresh.filter((post) => reaches(post, options.minScore)),
+      ...posts.filter((post) => before.has(post.key) && !reaches(before.get(post.key)!, options.minScore) && reaches(post, options.minScore) && !post.read),
+    ]
     const kept = new Set(posts.map((post) => post.key))
     for (const post of existing) if (!kept.has(post.key)) store.delete([source, post.key])
     for (const post of posts) store.put({ ...post, source })
     return fresh.map((post) => ({ ...post, source }))
   })
 
-/** Every post of these sources, newest first; one that two of them share comes once. */
-export const listPosts = (sources: string[]): Promise<StoredPost[]> =>
+/** Every post of these sources that has the score its source asks for, newest first; one that two of them share comes once. */
+export const listPosts = (sources: Pick<Source, 'key' | 'minScore'>[]): Promise<StoredPost[]> =>
   run('readonly', async (tx) => {
-    const wanted = new Set(sources)
+    const wanted = new Map(sources.map(({ key, minScore }) => [key, minScore]))
     const all: StoredPost[] = await asked(tx.objectStore(POSTS).getAll())
     const byKey = new Map<string, StoredPost>()
-    for (const post of all) if (wanted.has(post.source) && !byKey.has(post.key)) byKey.set(post.key, post)
+    for (const post of all) if (wanted.has(post.source) && !byKey.has(post.key) && reaches(post, wanted.get(post.source))) byKey.set(post.key, post)
     return [...byKey.values()].sort((a, b) => b.createdAtMs - a.createdAtMs)
   })
 
 export const isUnread = (post: StoredPost) => post.firstSeenAt > 0 && !post.read
 
-/** Marks posts read, in every source that has them; all unread ones when no keys are given. */
-export const markRead = (keys?: string[]): Promise<void> =>
+/** Marks posts read, in every source that has them. */
+export const markRead = (keys: string[]): Promise<void> =>
   run('readwrite', async (tx) => {
-    const wanted = keys && new Set(keys)
+    const wanted = new Set(keys)
     const store = tx.objectStore(POSTS)
     const all: StoredPost[] = await asked(store.getAll())
-    for (const post of all) if (isUnread(post) && (!wanted || wanted.has(post.key))) store.put({ ...post, read: true })
+    for (const post of all) if (isUnread(post) && wanted.has(post.key)) store.put({ ...post, read: true })
   })
 
 export const deletePosts = (source: string): Promise<void> =>
@@ -110,6 +129,14 @@ export const deletePosts = (source: string): Promise<void> =>
 
 export const postsCount = (source: string): Promise<number> =>
   run('readonly', (tx) => asked(tx.objectStore(POSTS).index('source').count(source)))
+
+/** How many of a source's posts wait for the score it asks for. */
+export const heldBack = ({ key, minScore }: Pick<Source, 'key' | 'minScore'>): Promise<number> =>
+  run('readonly', async (tx) => (await ofSource(tx, key)).filter((post) => !reaches(post, minScore)).length)
+
+/** Whether posts were kept by a version that did not ask how popular they are. News never tells. */
+export const lacksScores = (source: string): Promise<boolean> =>
+  run('readonly', async (tx) => (await ofSource(tx, source)).some((post) => post.site !== 'news' && scoreOf(post) === undefined))
 
 export const listSaved = (): Promise<StoredPost[]> =>
   run('readonly', async (tx) => {

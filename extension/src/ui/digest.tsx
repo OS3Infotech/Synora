@@ -1,6 +1,6 @@
 import { useMemo } from 'preact/hooks'
 import { formatPostAge } from '@/lib/watch/posts'
-import { dayKey, pickDigest, worthShowing } from '../shared/digest'
+import { dayKey, isLimited, pickDigest, worthShowing } from '../shared/digest'
 import { sourceName } from '../shared/links'
 import { updateState } from '../shared/store'
 import type { Source, State, StoredPost } from '../shared/types'
@@ -18,8 +18,9 @@ interface Props {
 export function Digest({ posts, byKey, state, onOpen }: Props) {
   const now = Date.now()
   const today = dayKey(now)
-  const items = useMemo(() => pickDigest(posts, now), [posts, today])
-  if (!worthShowing(items)) return null
+  const { digestLimits } = state.settings
+  const items = useMemo(() => pickDigest(posts, now, { most: digestLimits, topicOf: (key) => byKey.get(key)?.topic }), [posts, today, byKey, digestLimits])
+  if (!worthShowing(items, isLimited(digestLimits))) return null
   const folded = state.settings.digestFolded === today
   const nameOf = (post: StoredPost) => {
     const source = byKey.get(post.source)

@@ -85,9 +85,19 @@ test('a Mastodon account is found on the server its domain names', async () => {
   answers['https://example.org/.well-known/webfinger?resource=acct%3Aana%40example.org'] = JSON.stringify({ links: [{ rel: 'self', href: 'https://social.example.org/users/ana' }] })
   answers[`https://social.example.org/${lookup}`] = JSON.stringify({ id: '7', display_name: 'Ana', url: 'https://social.example.org/@ana' })
   answers['https://social.example.org/api/v1/accounts/7/statuses?limit=30&exclude_replies=true'] = JSON.stringify([
-    { id: '1', uri: 'https://social.example.org/users/ana/statuses/1', content: '<p>Hello</p>', created_at: '2026-12-24T10:00:00Z', account: { acct: 'ana' } },
+    { id: '1', uri: 'https://social.example.org/users/ana/statuses/1', content: '<p>Hello</p>', created_at: '2026-12-24T10:00:00Z', favourites_count: 3, account: { acct: 'ana' } },
+    { id: '2', uri: 'https://social.example.org/users/ana/statuses/2', created_at: '2026-12-24T09:00:00Z', favourites_count: 0, account: { acct: 'ana' }, reblog: { id: '9', uri: 'https://other.example/9', content: '<p>Shared</p>', favourites_count: 412, account: { acct: 'ben@other.example' } } },
   ])
   const { info, posts } = await fetchSource({ site: 'mastodon', handle: 'ana@example.org' })
   expect(info).toMatchObject({ name: 'Ana', url: 'https://social.example.org/@ana' })
-  expect(posts[0]).toMatchObject({ text: 'Hello', url: 'https://social.example.org/@ana/1' })
+  expect(posts[0]).toMatchObject({ text: 'Hello', url: 'https://social.example.org/@ana/1', score: 3 })
+  // What it shares has the likes of the post itself.
+  expect(posts[1]).toMatchObject({ text: 'Shared', score: 412 })
+})
+
+test('the posts of a Bluesky account come with their likes, which are not written under them', async () => {
+  const item = (rkey: string, likeCount?: number) => ({ post: { uri: `at://did:plc:abc/app.bsky.feed.post/${rkey}`, author: { handle: 'ana.example' }, record: { text: rkey, createdAt: '2026-12-24T10:00:00Z' }, likeCount } })
+  answers['https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=ana.example&limit=30&filter=posts_no_replies'] = JSON.stringify({ feed: [item('a', 57), item('b', 0), item('c')] })
+  const { posts } = await fetchSource({ site: 'bluesky', handle: 'ana.example' })
+  expect(posts.map(({ score, facts }) => [score, facts])).toEqual([[57, undefined], [0, undefined], [undefined, undefined]])
 })

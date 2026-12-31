@@ -93,10 +93,13 @@ const BLUESKY = () =>
   })
 
 const now = () => Math.floor(Date.now() / 1000)
+let askPoints = 41
+/** The second story of Hacker News gets more points, to be found by a check in the background. */
+export const rise = () => (askPoints = 140)
 const HACKER_NEWS: Record<string, () => unknown> = {
   '/v0/topstories.json': () => [1, 2],
   '/v0/item/1.json': () => ({ id: 1, type: 'story', by: 'ana', title: 'A library that floats, and how its shelves stay up', url: 'https://one.synora.test/shelves', score: 312, descendants: 2, time: now() - 3000, kids: [11, 12] }),
-  '/v0/item/2.json': () => ({ id: 2, type: 'story', by: 'ben', title: 'Ask HN: What do you read on trams?', text: 'I have forty minutes each way.<p>Short stories are too short.', score: 41, descendants: 1, time: now() - 9000, kids: [13] }),
+  '/v0/item/2.json': () => ({ id: 2, type: 'story', by: 'ben', title: 'Ask HN: What do you read on trams?', text: 'I have forty minutes each way.<p>Short stories are too short.', score: askPoints, descendants: 1, time: now() - 9000, kids: [13] }),
   '/v0/item/11.json': () => ({ id: 11, type: 'comment', by: 'made_up_reader', text: 'The trick is a small lip on every shelf, as on a ship&#x27;s galley. We did the same on ours and lost two books in nine years.' }),
   '/v0/item/12.json': () => ({ id: 12, type: 'comment', by: 'invented', text: 'I went on Monday. Bring a jumper.' }),
   '/v0/item/13.json': () => ({ id: 13, type: 'comment', by: 'made_up_reader', text: 'Timetables.' }),
