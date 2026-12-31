@@ -73,6 +73,8 @@ Rules it keeps:
   GitHub's trending list, and the web preview of a Telegram channel. If one of them changes its make-up,
   its source says that it could not be read. Other sites open as tabs. Nothing is read with the user's
   cookies, and no request pretends to be another browser.
+- A project's alpha, beta and nightly versions are left out by their tags. Where the ten latest are all of
+  that kind, the newest stands for them.
 - Followed words are sent to Google News and Bluesky at each check, and Synora says so where they are added.
   Google makes its news feeds for personal feed readers, not for commercial use. Bluesky posts that are
   marked as adult, or whose author asks not to be shown outside Bluesky, are left out.

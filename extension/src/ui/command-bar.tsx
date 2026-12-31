@@ -35,7 +35,7 @@ const followHint = ({ target, siteName }: Extract<LinkKind, { kind: 'feed' }>) =
   target.site === 'github'
     ? isTrending(target.handle)
       ? 'The repositories that got the most stars show in your feed.'
-      : 'Its new versions show in your feed, without those for trying out.'
+      : 'Its new versions show in your feed. Test versions are left out, unless there is nothing else.'
     : (FOLLOW_HINTS[target.site] ?? `${siteName}. Its posts show in your feed.`)
 
 export function linkOptions(input: string, here: Here, show: Show): Option[] | undefined {
