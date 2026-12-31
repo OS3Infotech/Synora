@@ -34,6 +34,9 @@ const browser = await launch({
 const target = await browser.waitForTarget((item) => item.url().endsWith('/home.html'), { timeout: 20_000 })
 const page = (await target.page())!
 page.on('pageerror', (error) => console.log('  page error:', String(error)))
+// Chrome can load the page a second time while the extension starts.
+await Bun.sleep(3000)
+await page.waitForSelector('#command')
 
 for (const link of wanted) {
   const answer: any = await page.evaluate((item) => (globalThis as any).chrome.runtime.sendMessage({ name: 'follow', args: { link: item } }), link as any)
