@@ -190,14 +190,24 @@ async function readHackerNews(list: string): Promise<Found> {
 
 // ---------------------------------------------------------------- GitHub
 
+/** A version for trying out, by its tag: v2.0-rc1, 0.181.0-alpha.34, v0.76.0-nightly.20261230. */
+const EARLY = /(?:^|[-._\d])(?:alpha|beta|canary|dev|insiders?|nightly|pre|preview|rc|snapshot)(?:$|[-._\d])/i
+
 export function parseReleases(xml: string, handle: string): FetchedPost[] {
   const repo = handle.split('/')[1]
-  return parseBlogFeed(plainArticles(xml), 'rss', handle).posts.map(({ image: _face, media: _faces, ...post }) => {
-    const [title, ...rest] = post.text.split('\n\n')
+  const text = plainArticles(xml)
+  const titles = new Map([...text.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)].map(([, entry]) => [xmlField(entry, 'id')?.trim(), plain(xmlField(entry, 'title'))]))
+  const all = parseBlogFeed(text, 'rss', handle).posts.map(({ image: _face, media: _faces, ...post }): FetchedPost => {
+    const tag = decodeURIComponent(post.url.split('/').pop() ?? '')
+    const title = titles.get(post.id) || tag
+    const about = (post.text.startsWith(title) ? post.text.slice(title.length) : post.text).trim()
     // Most are named by their number alone, which says nothing among other posts.
     const named = title.toLowerCase().includes(repo.toLowerCase()) ? title : `${repo} ${title}`
-    return { ...post, site: 'github', text: [named, ...rest].join('\n\n') }
+    return { ...post, site: 'github', text: [named, about].filter(Boolean).join('\n\n') }
   })
+  // Some projects put out several of these a day. Where there is nothing else, the newest stands for them.
+  const finished = all.filter(({ url }) => !EARLY.test(url.split('/').pop() ?? ''))
+  return finished.length ? finished : all.slice(0, 1)
 }
 
 export function parseTrending(html: string): FetchedPost[] {

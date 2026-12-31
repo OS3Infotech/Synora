@@ -1,7 +1,8 @@
 /** One box for everything: a link to follow or keep, or words to find a site, a workspace or a post by. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { accountEmbed } from '../shared/accounts'
-import { classifyLink, followWords, hostLabel, sourceName } from '../shared/links'
+import { classifyLink, followWords, hostLabel, sourceName, type LinkKind } from '../shared/links'
+import { isTrending } from '../shared/own-sites'
 import { MORE_SITES, SEARCH_ELSEWHERE } from '../shared/sites'
 import type { FeedSite, State, StoredPost } from '../shared/types'
 import { matchesPost, wordsOf } from './find'
@@ -27,9 +28,15 @@ const LIST_ID = 'command-options'
 
 const FOLLOW_HINTS: Partial<Record<FeedSite, string>> = {
   hackernews: 'Its stories show in your feed, with their points and top comments.',
-  github: 'Shows in your feed.',
   telegram: 'Telegram. The posts of a public channel show in your feed.',
 }
+
+const followHint = ({ target, siteName }: Extract<LinkKind, { kind: 'feed' }>) =>
+  target.site === 'github'
+    ? isTrending(target.handle)
+      ? 'The repositories that got the most stars show in your feed.'
+      : 'Its new versions show in your feed, without those for trying out.'
+    : (FOLLOW_HINTS[target.site] ?? `${siteName}. Its posts show in your feed.`)
 
 export function linkOptions(input: string, here: Here, show: Show): Option[] | undefined {
   const link = classifyLink(input)
@@ -59,7 +66,7 @@ export function linkOptions(input: string, here: Here, show: Show): Option[] | u
   }
   if (link.kind === 'feed') {
     return [
-      { id: 'follow', title: `Follow ${link.label}`, hint: `${FOLLOW_HINTS[link.target.site] ?? `${link.siteName}. Its posts show in your feed.`} Chrome asks you to allow it first.`, run: () => void followLink(link, here, show) },
+      { id: 'follow', title: `Follow ${link.label}`, hint: `${followHint(link)} Chrome asks you to allow it first.`, run: () => void followLink(link, here, show) },
       openNow,
     ]
   }

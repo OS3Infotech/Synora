@@ -134,6 +134,15 @@ describe('GitHub', () => {
     expect(posts[0].image).toBeUndefined()
   })
 
+  test('versions for trying out are left out, and a title is not said twice', () => {
+    const entry = (tag: string, title: string, about: string) => `<entry><id>${tag}</id><updated>2026-12-30T10:00:00Z</updated><link rel="alternate" href="https://github.com/a/crane/releases/tag/${tag}"/><title>${title}</title><content type="html">${about}</content></entry>`
+    const feed = (...entries: string[]) => `<feed xmlns="http://www.w3.org/2005/Atom"><title>x</title>${entries.join('')}</feed>`
+    const early = [entry('rust-v0.181.0-alpha.34', '0.181.0-alpha.34', 'x'), entry('v0.41.0-rc1', 'v0.41.0-rc1', 'x'), entry('v0.76.0-nightly.2026', 'Nightly', 'x')]
+    expect(parseReleases(feed(...early, entry('v5.27.1', 'Patch release v5.27.1', 'Patch release v5.27.1 This fixes a few things')), 'a/crane').map(({ text }) => text)).toEqual(['crane Patch release v5.27.1\n\nThis fixes a few things'])
+    expect(parseReleases(feed(...early), 'a/crane').map(({ text }) => text)).toEqual(['crane 0.181.0-alpha.34\n\nx'])
+    expect(parseReleases(feed(entry('v1.0-preview-of-all', 'v1', 'x'), entry('predator-1', 'Predator', 'x')), 'a/crane')).toHaveLength(1)
+  })
+
   test('trending repositories come with their stars, in order', async () => {
     answers['https://github.com/trending'] = TRENDING
     const { posts, ranked } = await fetchSource({ site: 'github', handle: 'trending' })

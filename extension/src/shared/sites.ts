@@ -184,7 +184,7 @@ export const MORE_SOURCES: StarterPack[] = [
   { title: 'GitHub trending', about: 'The repositories that got the most stars today', topic: 'Developers', links: [{ name: 'GitHub trending', url: 'https://github.com/trending' }] },
   {
     title: 'AI tool releases',
-    about: 'New versions of Claude Code, Codex, Gemini CLI, Ollama and Transformers',
+    about: 'New versions of Claude Code, Codex, Gemini CLI, Ollama and Transformers, without test versions',
     topic: 'AI tools',
     links: [
       { name: 'Claude Code', url: 'https://github.com/anthropics/claude-code' },

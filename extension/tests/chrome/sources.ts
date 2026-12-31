@@ -7,6 +7,7 @@ import { cp, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launch } from 'puppeteer-core'
 import { classifyLink, followWords, sourceOrigins, withTwins } from '../../src/shared/links'
+import { newsUrl } from '../../src/feed/own'
 import { MORE_SOURCES } from '../../src/shared/sites'
 
 const root = join(import.meta.dir, '..', '..')
@@ -63,6 +64,15 @@ for (const link of wanted) {
     console.log(`       ${new Date(post.createdAtMs).toISOString().slice(0, 16)} ${JSON.stringify(post.text.slice(0, 160))} | ${post.by ?? ''} | ${post.facts ?? ''} | ${post.url.slice(0, 90)}${first ? ` | ${post.discussion.count} comments, first ${first.text.length} characters` : ''}`)
   }
 }
+const copyright = await page.evaluate((url) => fetch(url, { credentials: 'omit' }).then((res) => res.text()).then((xml) => xml.match(/<copyright>([^<]*)/)?.[1]), newsUrl('Anthropic', 'en-US'))
+console.log('GOOGLE NEWS SAYS', copyright)
+// As if an hour had gone by.
+await page.evaluate(async () => {
+  const { storage } = (globalThis as any).chrome
+  const { status } = await storage.local.get(['status'])
+  for (const item of Object.values<any>(status)) item.lastCheckedAt = 1
+  await storage.local.set({ status })
+})
 const again: any = await page.evaluate(() => (globalThis as any).chrome.runtime.sendMessage({ name: 'check', args: {} }))
 console.log('SECOND CHECK', JSON.stringify(again))
 const { status } = (await page.evaluate(() => (globalThis as any).chrome.storage.local.get(['status']))) as any
