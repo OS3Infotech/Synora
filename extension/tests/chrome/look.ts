@@ -63,6 +63,18 @@ export function look(): Look {
     if (top && !el.contains(top) && !top.contains(el) && !top.closest('.command, .dialog-head')) faults.push(`${name(el)} is under ${name(top)}`)
   }
 
+  let logos = 0
+  for (const plate of scope.querySelectorAll('.mark.app')) {
+    if (!shown(plate)) continue
+    logos++
+    const picture = plate.querySelector('img')!
+    const box = picture.getBoundingClientRect()
+    if (!picture.naturalWidth) faults.push(`The logo ${picture.src} did not load`)
+    if (box.width < 10 || Math.abs(box.width - box.height) > 1) faults.push(`The logo ${picture.src} is ${box.width} by ${box.height}`)
+    const colour = rgba(getComputedStyle(plate).backgroundColor).slice(0, 3).join()
+    if (colour !== (plate.hasAttribute('data-black') ? '0,0,0' : '255,255,255')) faults.push(`The logo ${picture.src} stands on ${colour}`)
+  }
+
   const inRow = (selector: string) => {
     const tops = [...document.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().top))
     return tops.length ? tops.filter((top) => top === tops[0]).length : 0
@@ -72,6 +84,7 @@ export function look(): Look {
     `${innerWidth}x${innerHeight}`,
     `${texts} texts, lowest contrast ${lowest.toFixed(1)}, body ${getComputedStyle(document.body).fontSize}, smallest ${smallest}px`,
     `${controls} controls`,
+    `${logos} logos`,
     ...(document.querySelector('.home') ? [`workspaces in a row: ${inRow('.workspace')}`, `sites in a row: ${inRow('.sites li')}`, `digest starts at ${Math.round((document.querySelector('.digest')?.getBoundingClientRect().top ?? 0) + scrollY)}`, `feed starts at ${Math.round((feed?.getBoundingClientRect().top ?? 0) + scrollY)}`] : []),
   ].join(', ')
   return { faults: [...new Set(faults)], facts }

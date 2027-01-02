@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import { hostLabel } from '../shared/links'
+import { logoOf } from '../shared/logos'
 import type { Area, WorkspaceLayout } from '../shared/types'
 
 const PATHS = {
@@ -42,15 +43,34 @@ export const IconButton = ({ icon, label, onClick, pressed }: { icon: keyof type
 /** Eight quiet tints, so that sites next to each other can be told apart before they are read. */
 const tint = (text: string) => [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7) % 8
 
-/** A site's own icon where Chrome may give it, or its first letter. */
-export function SiteMark({ title, url, icons }: { title: string; url: string; icons: boolean }) {
+interface SiteMarkProps {
+  title: string
+  url: string
+  icons: boolean
+  /** Which app it is on, where the address does not tell. */
+  app?: string
+  big?: boolean
+}
+
+/** An app's own logo where it comes with Synora, a site's own icon where Chrome may give it, or its first letter. */
+export function SiteMark({ title, url, icons, app, big }: SiteMarkProps) {
+  const logo = logoOf(url, app)
+  if (logo) {
+    // Next to the app's name it would only be read out twice.
+    const alt = title.toLowerCase().includes(logo.name.toLowerCase()) ? '' : logo.name
+    return (
+      <span class="mark app" data-big={big} data-black={logo.onBlack}>
+        <img src={logo.src} alt={alt} />
+      </span>
+    )
+  }
   const host = hostLabel(url)
   if (icons) {
-    const src = `/_favicon/?pageUrl=${encodeURIComponent(url)}&size=32`
-    return <img class="mark" src={src} alt="" width={20} height={20} />
+    const src = `/_favicon/?pageUrl=${encodeURIComponent(url)}&size=${big ? 64 : 32}`
+    return <img class="mark" data-big={big} src={src} alt="" />
   }
   return (
-    <span class="mark" data-tint={tint(host)} aria-hidden="true">
+    <span class="mark" data-big={big} data-tint={tint(host)} aria-hidden="true">
       {title.replace(/^[@#]/, '').charAt(0).toUpperCase() || '•'}
     </span>
   )

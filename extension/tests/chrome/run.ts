@@ -331,6 +331,14 @@ if (run) {
       await shot(home, `30-${accent}-light`)
       await colours(home, 'dark')
       await shot(home, `30-${accent}-dark`)
+      for (const view of ['Overview', 'Sites']) {
+        await click(home, view)
+        await home.evaluate(() => scrollTo(0, 0))
+        await shot(home, `40-${accent}-${view.toLowerCase()}-dark`)
+        await colours(home, 'light')
+        await shot(home, `40-${accent}-${view.toLowerCase()}-light`)
+        await colours(home, 'dark')
+      }
       await colours(home, 'light')
       await click(home, 'Overview')
     }
@@ -365,6 +373,8 @@ if (run) {
     }
     const wanted = ['The Made-up Times · News', 'Crane Café · Bluesky', '1,240 likes', '312 points', '2 comments', 'made_up_reader The trick is', '770 stars today', 'tram-bell v2.0', 'The first one leaves at 00:20', '2.1K views']
     for (const words of wanted) await says(home, words)
+    const marks = await home.$$eval('.source-list .mark.app img, .post .mark.app img', (all) => [...new Set(all.map((el) => el.getAttribute('src')))].sort())
+    expect(marks.join() === '/logos/bluesky.svg,/logos/github.svg,/logos/telegram.png', `The logos in the feed: ${marks}`)
     await home.evaluate(() => scrollTo(0, 0))
     await shot(home, '32-feed-new-sources', true)
     await colours(home, 'dark')
@@ -480,7 +490,12 @@ if (run) {
     await home.bringToFront()
     await home.evaluate(() => scrollTo(0, 0))
     await click(home, 'Sites')
+    await colours(home, 'dark')
+    await shot(home, '24-sites-dark', true)
+    await colours(home, 'light')
     await shot(home, '24-sites', true)
+    const logos = await home.$$eval('.sites .mark.app img', (all) => all.map((el) => (el as HTMLImageElement).naturalWidth > 0 && el.getAttribute('src')))
+    expect(logos.length === 1 && logos[0] === '/logos/x.svg', `The logos on the sites: ${logos}`)
     await click(home, 'New')
     await home.waitForSelector('dialog[open] input[type=text]')
     await home.keyboard.press('Tab')

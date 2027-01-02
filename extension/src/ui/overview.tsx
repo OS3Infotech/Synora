@@ -7,12 +7,21 @@ import { updateState } from '../shared/store'
 import type { Account, AccountSite, State, StoredPost } from '../shared/types'
 import { openSite, type Here, type Show } from './actions'
 import { AccountPacks } from './discover'
-import { Icon, IconButton } from './parts'
+import { Icon, IconButton, SiteMark } from './parts'
 import { splitText } from './post'
 import { SocialStrip } from './social'
 import { formatPostAge } from '@/lib/watch/posts'
 
 type Filter = { site?: AccountSite | 'feeds'; list?: string }
+
+/** A page on each site, for its mark. */
+const SITE_PAGES: Record<AccountSite, string> = {
+  x: 'https://x.com/',
+  instagram: 'https://www.instagram.com/',
+  linkedin: 'https://www.linkedin.com/',
+  reddit: 'https://www.reddit.com/',
+  web: 'https://stayingahead.ai/',
+}
 
 const FEED_ROWS = 12
 const OTHERS = 'Others'
@@ -44,8 +53,9 @@ export function Overview({ state, posts, here, show, hidden, onOpenPost, onFeed,
   const inFilter = (person: Person) =>
     site !== 'feeds' && (!site || person.accounts.some((account) => account.site === site)) && (!list || (person.list ?? OTHERS) === list)
 
-  const chip = (label: string, chosen: boolean, next: Filter) => (
+  const chip = (label: string, chosen: boolean, next: Filter, on?: AccountSite) => (
     <button type="button" class="chip" key={label} aria-pressed={chosen} onClick={() => setFilter(next)}>
+      {on && on !== 'web' && <SiteMark title={label} url={SITE_PAGES[on]} icons={state.settings.siteIcons} />}
       {label}
     </button>
   )
@@ -66,7 +76,7 @@ export function Overview({ state, posts, here, show, hidden, onOpenPost, onFeed,
           <div class="filters">
             <div class="chips" role="group" aria-label="Site">
               {chip('All sites', !site, { list })}
-              {sites.map((item) => chip(ACCOUNT_SITES[item], site === item, { site: item, list }))}
+              {sites.map((item) => chip(ACCOUNT_SITES[item], site === item, { site: item, list }, item))}
               {sources.length > 0 && chip('Blogs', site === 'feeds', { site: 'feeds' })}
             </div>
             {lists.length > 1 && site !== 'feeds' && (
@@ -114,7 +124,7 @@ export function Overview({ state, posts, here, show, hidden, onOpenPost, onFeed,
           </article>
         )}
         {people.map((person) => (
-          <PersonCard key={person.id} person={person} site={site === 'feeds' ? undefined : site} hidden={!inFilter(person)} here={here} show={show} />
+          <PersonCard key={person.id} person={person} site={site === 'feeds' ? undefined : site} hidden={!inFilter(person)} icons={state.settings.siteIcons} here={here} show={show} />
         ))}
       </div>
     </section>
@@ -144,7 +154,7 @@ function useInSight() {
   return { card, inSight }
 }
 
-function PersonCard({ person, site, hidden, here, show }: { person: Person; site?: AccountSite; hidden: boolean; here: Here; show: Show }) {
+function PersonCard({ person, site, hidden, icons, here, show }: { person: Person; site?: AccountSite; hidden: boolean; icons: boolean; here: Here; show: Show }) {
   const { card, inSight } = useInSight()
   const [chosen, setChosen] = useState<string>()
   const [asked, setAsked] = useState<Record<string, number>>({})
@@ -166,6 +176,7 @@ function PersonCard({ person, site, hidden, here, show }: { person: Person; site
   return (
     <article ref={card} class="card" data-compact={!accounts.some(accountEmbed) || undefined} hidden={hidden}>
       <header>
+        {accounts.length < 2 && <SiteMark title={siteName} url={accountPage(current)} icons={icons} />}
         <h3 title={name}>
           {name}
           {accounts.length < 2 && <span class="quiet">{siteLabel(current)}</span>}
@@ -185,6 +196,7 @@ function PersonCard({ person, site, hidden, here, show }: { person: Person; site
         <div class="card-sites" role="group" aria-label={`${name}’s accounts`}>
           {accounts.map((account) => (
             <button type="button" key={accountKey(account)} aria-pressed={account === current} aria-label={`${name} on ${siteLabel(account)}`} onClick={() => setChosen(accountKey(account))}>
+              <SiteMark title={siteLabel(account)} url={accountPage(account)} icons={icons} />
               {siteLabel(account)}
             </button>
           ))}

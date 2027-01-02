@@ -244,7 +244,7 @@ function Loaded({ data, here }: { data: Data; here: Here }) {
                 .map((item) => (
                   <li key={item.key}>
                     <button type="button" aria-current={current.kind === 'source' && current.key === item.key ? 'page' : undefined} onClick={() => go({ kind: 'source', key: item.key })}>
-                      <SiteMark title={sourceName(item, status[item.key])} url={sourcePage(item, status[item.key])} icons={settings.siteIcons} />
+                      <SiteMark title={sourceName(item, status[item.key])} url={sourcePage(item, status[item.key])} app={item.site} icons={settings.siteIcons} />
                       <span>{sourceName(item, status[item.key])}</span>
                       {status[item.key]?.error ? (
                         <span class="trouble" title={PROBLEMS[status[item.key].error!]}>

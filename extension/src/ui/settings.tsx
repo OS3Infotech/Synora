@@ -158,7 +158,9 @@ export function Settings({ state, onClose }: { state: State; onClose: () => void
         <Toggle checked={seesTabs} onChange={(on) => void setPermission(on, 'tabs')} title="See my open tabs">
           Shows all of them in the side panel, and saves them as a workspace. Synora sends them nowhere.
         </Toggle>
-        <Toggle checked={settings.siteIcons} onChange={(on) => void setWithPermission('siteIcons', on, 'favicon')} title="Show each site’s own icon" />
+        <Toggle checked={settings.siteIcons} onChange={(on) => void setWithPermission('siteIcons', on, 'favicon')} title="Show each site’s own icon">
+          The icon Chrome has for a site, where Synora does not have the app’s logo.
+        </Toggle>
         <Toggle
           checked={Boolean(anySite)}
           onChange={async (on) => {
@@ -203,6 +205,7 @@ export function Settings({ state, onClose }: { state: State; onClose: () => void
           </a>{' '}
           is on GitHub.
         </p>
+        <p>The names and logos of other apps belong to their owners. They show where a post or an account is from. None of these companies made, backs or checked Synora.</p>
       </section>
     </Dialog>
   )

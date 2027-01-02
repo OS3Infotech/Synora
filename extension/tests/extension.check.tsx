@@ -339,6 +339,11 @@ describe('followed words and the other sources', () => {
     const posts = () => [...root.querySelectorAll('.post')].map((el) => el.textContent!)
     await until(() => posts().some((text) => text.includes('Harbour gets a crane') && text.includes('The Paper · News')))
     expect(posts().some((text) => text.includes('Harbour cranes are lovely') && text.includes('Ana · Bluesky') && text.includes('12 likes'))).toBe(true)
+    // The app a post is from is told by its logo too, and by the logo's name where its source does not say it.
+    const mark = (words: string) => [...root.querySelectorAll('.post')].find((el) => el.textContent!.includes(words))!.querySelector('header .mark')!
+    expect(mark('Harbour cranes are lovely').querySelector('img')?.getAttribute('src')).toBe('/logos/bluesky.svg')
+    expect(mark('Harbour cranes are lovely').querySelector('img')?.getAttribute('alt')).toBe('Bluesky')
+    expect(mark('Harbour gets a crane').querySelector('img')).toBeNull()
 
     // Something older than the newest is news too, the first time it is found; and what did not answer is told.
     web['https://news.google.com/rss/search?q=Harbour+when*'] = news('Harbour gets a crane', 'Harbour master retires')
@@ -605,6 +610,20 @@ describe('the overview', () => {
     await updateBack()
     await fake.chrome.tabs.remove(fake.main.tabs.filter(({ url }) => /x\.com|linkedin\.com/.test(url)).map(({ id }) => id).concat(tab.id))
     fake.groups.clear()
+  })
+
+  test('marks each app with its own logo where that comes with Synora, and otherwise with a letter or the icon of Chrome', async () => {
+    await showHome(undefined, 'Overview')
+    const marks = () => [...root.querySelectorAll('.social li')].map((el) => el.querySelector('.mark img, img.mark')?.getAttribute('src') ?? el.querySelector('.mark')!.textContent)
+    await until(() => marks().length === 4, 'the four sites')
+    expect(marks()).toEqual(['/logos/x.svg', 'L', 'I', 'R'])
+    await press('Show each site’s own icon')
+    expect(fake.prompts).toEqual([{ permissions: ['favicon'] }])
+    await until(() => String(marks()[1]).startsWith('/_favicon/'), 'the icon of LinkedIn')
+    expect(marks()[0]).toBe('/logos/x.svg')
+    expect(buttons().some((el) => label(el) === 'Show each site’s own icon')).toBe(false)
+    await fake.chrome.permissions.remove({ permissions: ['favicon'] })
+    await store.updateState('settings', (settings) => ({ ...settings, siteIcons: false }))
   })
 
   test('takes a pasted profile, once, and lets it go', async () => {

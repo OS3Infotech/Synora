@@ -81,7 +81,7 @@ a { color: inherit; }
 input[type='text'], input[type='number'], select { min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); min-width: 0; }
 input::placeholder { color: var(--quiet); opacity: 1; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border-radius: 14px; background: var(--sunk); }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 14px; background: var(--sunk); }
 .chip:hover { background: var(--accent-soft); }
 .chip[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .chip .icon { width: 14px; height: 14px; }
@@ -91,7 +91,7 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .count { margin-inline-start: auto; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--accent); }
 
 /* A site's mark */
-.mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 1; flex: none; color: light-dark(#14212b, #e8eef2); background: light-dark(#dfe6e4, #2a3a37); }
+.mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-size: 12px; font-weight: 700; line-height: 1; flex: none; color: light-dark(#14212b, #e8eef2); background: light-dark(#dfe6e4, #2a3a37); }
 .mark[data-tint='0'] { background: light-dark(#cfeae4, #1d4a43); }
 .mark[data-tint='1'] { background: light-dark(#d9e3f7, #28395a); }
 .mark[data-tint='2'] { background: light-dark(#f6dfd3, #57352a); }
@@ -100,6 +100,12 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .mark[data-tint='5'] { background: light-dark(#dcecc9, #33471f); }
 .mark[data-tint='6'] { background: light-dark(#f7d9df, #572c37); }
 .mark[data-tint='7'] { background: light-dark(#d2e8f1, #1f4351); }
+.mark[data-big] { width: 40px; height: 40px; border-radius: 10px; font-size: 17px; }
+img.mark { object-fit: contain; background: none; }
+/* An app's logo as its owner drew it: on white or on black whatever the colours here, and with room around it. */
+.mark.app { background: #ffffff; box-shadow: inset 0 0 0 1px rgb(20 33 43 / 0.16); }
+.mark.app[data-black] { background: #000000; box-shadow: inset 0 0 0 1px light-dark(transparent, #46535e); }
+.mark.app img { display: block; width: 68%; height: 68%; object-fit: contain; }
 
 .brand { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
 
@@ -164,7 +170,8 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
 .sites li { display: flex; align-items: center; border-radius: 8px; }
 .sites li:hover { background: var(--sunk); }
-.site { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 8px; }
+.site .mark { width: 28px; height: 28px; border-radius: 7px; font-size: 14px; }
+.site { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; border-radius: 8px; }
 .site > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sites li[data-open] .mark { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent); }
 .sites .icon-button { opacity: 0; }
@@ -183,11 +190,6 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .social-name { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .social-name .link-button { min-height: 22px; font-size: 13px; font-weight: 450; color: var(--quiet); }
 .social > p { font-size: 13px; max-width: 90ch; }
-.logo { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; font-size: 17px; font-weight: 700; color: #ffffff; }
-.logo[data-site='x'] { background: #0f1419; box-shadow: 0 0 0 1px light-dark(transparent, #46535e); }
-.logo[data-site='linkedin'] { background: #0a66c2; }
-.logo[data-site='instagram'] { background: #c13584; }
-.logo[data-site='reddit'] { background: #c93a00; }
 .overview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
 .overview-head h2 { font-size: 20px; font-weight: 680; letter-spacing: -0.01em; }
 .overview-title { display: flex; align-items: center; gap: 14px; }
@@ -196,13 +198,14 @@ kbd { font: 600 11px/1 ui-monospace, 'Cascadia Mono', Menlo, monospace; padding:
 .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
 .card { display: flex; flex-direction: column; min-width: 0; height: 520px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); box-shadow: var(--shadow); overflow: hidden; }
 .card > header { display: flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); }
+.card > header > .mark { margin-inline-end: 8px; }
 .card h3 { flex: 1; min-width: 0; font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card h3 .quiet { margin-inline-start: 8px; font-weight: 450; font-size: 13px; }
 /* The sites draw their posts on white, whatever the colours here. */
 .card iframe { flex: 1; width: 100%; border: 0; background: #fff; color-scheme: light; }
 .card[data-compact] { height: auto; }
 .card-sites { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
-.card-sites button { min-height: 28px; padding: 0 8px; border-radius: 6px; font-size: 13px; }
+.card-sites button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; }
 .card-sites button:hover { background: var(--sunk); }
 .card-sites button[aria-pressed='true'] { background: var(--accent-soft); font-weight: 600; }
 .card-note { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px; }

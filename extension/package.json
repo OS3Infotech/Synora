@@ -1,7 +1,7 @@
 {
   "name": "synora-extension",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Synora for Chrome: follow your sources and open them side by side.",
   "license": "AGPL-3.0-or-later",
   "type": "module",

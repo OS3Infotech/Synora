@@ -52,6 +52,7 @@ try that by hand before a release.
 | Followed words, Hacker News, GitHub and Telegram | `src/shared/own-sites.ts`, `src/feed/own.ts` |
 | What the daily digest picks, and how many from each topic | `src/shared/digest.ts` |
 | Which posts are popular enough to show | `src/shared/popularity.ts` |
+| The logos of other apps, and where each file is from | `src/shared/logos.ts`, `static/logos/SOURCES.md` |
 | Checks, badge, notifications | `src/feed/check.ts` |
 | Opening sites, posts and workspaces | `src/workspace/open.ts` |
 | Settings, sources and sites (`chrome.storage`) | `src/shared/store.ts` |

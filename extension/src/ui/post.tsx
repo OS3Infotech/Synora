@@ -57,7 +57,7 @@ export function Post({ post, source, status, icons, saved, onOpen, onSave, onSou
   return (
     <article class="post" data-unread={unread || undefined} data-key={post.key}>
       <header>
-        <SiteMark title={name} url={source ? sourcePage(source, status) : post.url} icons={icons} />
+        <SiteMark title={name} url={source ? sourcePage(source, status) : post.url} app={post.site} icons={icons} />
         {source && onSource ? (
           <button type="button" class="link-button" onClick={() => onSource(source.key)}>
             {name}
